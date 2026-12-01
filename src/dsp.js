@@ -282,6 +282,7 @@ const DSP = (() => {
     return fin(reverb(b, 0.35, 1.3));
   }
 
-  const RECIPES = { intro: () => fanfare('intro'), outro: () => fanfare('outro'), bed, suspense, plato, einstein, round: roundSting, whoosh, timeup: buzzer, drumroll, truth, lie, applause: () => applause(5), laugh, ooh, winner, chest };
+  function tick() { const b = mk(0.35); noiseHit(b, { t: 0, d: 0.05, g: 0.7, type: 'bp', f: 2800, q: 5, curve: 4 }); note(b, { t: 0, d: 0.06, f: 1600, f1: 1200, g: 0.25, a: 0.001, r: 0.05 }); return fin(b); }
+  const RECIPES = { intro: () => fanfare('intro'), outro: () => fanfare('outro'), bed, suspense, plato, einstein, round: roundSting, whoosh, timeup: buzzer, drumroll, truth, lie, applause: () => applause(5), laugh, ooh, winner, chest, tick };
   return { SR, render: id => (RECIPES[id] ? RECIPES[id]() : null), has: id => !!RECIPES[id] };
 })();

@@ -5,7 +5,8 @@
 'use strict';
 const CFG = { url: 'https://hfkumaijxicabmqyizzl.supabase.co', key: 'sb_publishable_g9G1_pJoRnRUerfBYI0Y3A_x_Jp6fA6' };
 const LOCAL = new URLSearchParams(location.search).has('local');
-const VIEW = ({ admin: 'admin', screen: 'screen', regie: 'admin', ecran: 'screen' })[location.hash.replace('#', '')] || 'vote';
+const VERSION = '1.2';
+const VIEW = ({ admin: 'admin', screen: 'screen', regie: 'admin', ecran: 'screen', conducteur: 'cuesheet', cuesheet: 'cuesheet' })[location.hash.replace('#', '')] || 'vote';
 document.body.dataset.view = VIEW;
 
 // ---------- helpers ----------
@@ -44,11 +45,18 @@ function errMsg(e) {
 function fullscreen() { const d = document.documentElement; try { (d.requestFullscreen || d.webkitRequestFullscreen || (() => { })).call(d); } catch (e) { } }
 let wakeLock = null;
 async function wake() { try { if ('wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); } } catch (e) { } }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && wakeLock) wake(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (wakeLock) wake();
+  try { // iOS may leave the audio context "interrupted" after the screen locks: suspend + resume brings it back
+    if (typeof AE !== 'undefined' && AE.ctx && AE.ctx.state !== 'running') AE.ctx.suspend().catch(() => { }).finally(() => AE.ctx.resume().catch(() => { }).finally(() => AE.emit()));
+    if (typeof AE !== 'undefined' && AE.keep && AE.keep.paused) AE.keep.play().catch(() => { });
+  } catch (e) { }
+});
 
 const P = {
-  plato: { name: 'PLATO', fr: 'Platon', era: 'Ancient Greece · c. 428 BC', role: 'Philosopher', cls: 'plato', glow: '#ff8a3d' },
-  einstein: { name: 'EINSTEIN', fr: 'Einstein', era: 'Germany · 1879 – 1955', role: 'Physicist', cls: 'einstein', glow: '#39c6ff' }
+  plato: { name: 'PLATO', fr: 'Platon', era: 'Ancient Greece · c. 428 BC', role: 'Philosopher', cls: 'plato', glow: '#ff8a3d', fact: 'Ex-wrestler. "Plato" means "broad".' },
+  einstein: { name: 'EINSTEIN', fr: 'Einstein', era: 'Germany · 1879 – 1955', role: 'Physicist', cls: 'einstein', glow: '#39c6ff', fact: 'Never wore socks. Terrible sailor.' }
 };
 const other = p => p === 'plato' ? 'einstein' : 'plato';
 const optCls = (o, i) => (o === 'TRUTH' || o === 'LIE') ? o : 'o' + (i === 1 ? 2 : i);
@@ -113,6 +121,11 @@ class Supa extends Base {
   showResults() { return this.adm('admin_show_results'); }
   reset() { return this.adm('admin_reset'); }
   setPin(n) { return this.adm('admin_set_pin', { p_new: n }); }
+  onReaction(f) { // only the projector screen subscribes; phones send over HTTP (no fan-out)
+    (this.rxl = this.rxl || []).push(f);
+    if (!this.rxSub) this.rxSub = this.sb.channel('reactions').on('broadcast', { event: 'r' }, m => this.rxl.forEach(g => g(m.payload))).subscribe();
+  }
+  sendReaction(e) { if (!this.rxOut) this.rxOut = this.sb.channel('reactions'); return this.rxOut.httpSend('r', { e }); }
 }
 
 class Local extends Base { // rehearsal mode: shared through localStorage + BroadcastChannel (same browser)
@@ -147,12 +160,14 @@ class Local extends Base { // rehearsal mode: shared through localStorage + Broa
   async showResults() { const s = this.load(); s.poll_open = false; if (s.timer_end && Date.parse(s.timer_end) > Date.now()) s.timer_end = new Date().toISOString(); s.results = s.poll_id ? this.tallyOf(s.poll_id) : null; s.results_visible = true; s.scene = 'results'; return this.save(s); }
   async reset() { store.set('ts_local_votes', {}); const keep = this.load().vote_url; return this.save(Object.assign(DEFAULT_STATE(), { vote_url: keep })); }
   async setPin() { return true; }
+  onReaction(f) { if (!this.rxc && 'BroadcastChannel' in window) this.rxc = new BroadcastChannel('thinkers-rx'); if (this.rxc) this.rxc.addEventListener('message', e => f(e.data)); }
+  async sendReaction(e) { if (!this.rxs && 'BroadcastChannel' in window) this.rxs = new BroadcastChannel('thinkers-rx'); if (this.rxs) this.rxs.postMessage({ e }); }
 }
 
 const B = LOCAL ? new Local() : new Supa();
 const baseUrl = () => location.origin + location.pathname;
 const voteUrl = s => (s && s.vote_url) || (baseUrl() + (LOCAL ? '?local' : ''));
-function qrSvg(text) { try { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return ''; } }
+function qrSvg(text) { try { const q = qrcode(0, 'L'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return ''; } }
 function prettyUrl(u) { return u.replace(/^https?:\/\//, '').replace(/\/$/, ''); }
 
 // ================= AUDIENCE PHONE =================
@@ -171,8 +186,22 @@ function Phone() {
   function scoreLine() {
     const ks = Object.keys(rec); if (!ks.length) return null;
     const ok = ks.filter(k => rec[k]).length;
-    return h('div', { class: 'ph-score' }, h('span', null, 'Your guesses'), h('b', null, ok + ' / ' + ks.length));
+    let streak = 0; for (let i = ks.length - 1; i >= 0 && rec[ks[i]]; i--) streak++;
+    return h('div', { class: 'ph-score' }, h('span', null, 'Your guesses ', streak >= 2 ? h('span', { class: 'streak' }, streak + ' in a row!') : null), h('b', null, ok + ' / ' + ks.length));
   }
+  function tier() {
+    const ks = Object.keys(rec); if (!ks.length) return null;
+    const r = ks.filter(k => rec[k]).length / ks.length;
+    return r >= 0.8 ? 'Genius level. Einstein is proud of you!' : r >= 0.5 ? 'Philosopher level. Not bad at all!' : 'Still in the cave... Plato will explain.';
+  }
+  // live reactions (sent to the projector screen)
+  const REACTS = ['👏', '😂', '😮', '🔥'];
+  let lastReact = 0;
+  const reactBar = h('div', { class: 'react-bar' }, REACTS.map(e => h('button', { class: 'react', 'aria-label': 'React ' + e, onclick: ev => {
+    const now = Date.now(); if (now - lastReact < 1200) return; lastReact = now;
+    const b = ev.currentTarget; b.classList.add('sent'); setTimeout(() => b.classList.remove('sent'), 1200);
+    try { B.sendReaction(e); } catch (x) { }
+  } }, e)));
   function resultBars(s) {
     const c = (s.results && s.results.counts) || {}, tot = (s.results && s.results.total) || 0;
     return h('div', { class: 'bars' }, s.poll_options.map((o, i) => { const n = c[o] || 0, pc = tot ? Math.round(100 * n / tot) : 0; return h('div', { class: 'bar' }, h('i', { style: `width:${pc}%;background:${optColor(o, i)}` }), h('span', null, o), h('span', null, pc + '%')); }));
@@ -181,7 +210,8 @@ function Phone() {
     if (!s) return 'loading';
     if (s.scene === 'winner') return 'winner';
     if (s.scene === 'end') return 'end';
-    if (s.poll_id && s.answer && s.scene === 'reveal') return 'verdict';
+    if (s.poll_id && s.answer && s.scene === 'reveal' && s.extra.pollKey === (s.round || 0) + (s.extra.sudden ? ':sd' : '')) return 'verdict';
+    if (s.answer && s.scene === 'reveal') return 'waiting';
     if (s.poll_id && s.poll_open) return 'voting';
     if (s.poll_id && s.results_visible && s.results && ['results', 'box', 'reveal', 'vote'].includes(s.scene)) return 'results';
     if (s.poll_id && !s.poll_open && ['vote', 'box'].includes(s.scene)) return 'closed';
@@ -195,7 +225,7 @@ function Phone() {
     }
     const m = mode(s);
     if (m === 'verdict' && my[s.poll_id] && !(s.poll_id in rec)) { rec[s.poll_id] = my[s.poll_id] === s.answer; vs.set('ts_record', rec); }
-    const key = [m, s && s.poll_id, s && s.answer, s && s.results_visible, s && my[s.poll_id], status, sending, s && s.scene, s && JSON.stringify(s.scores), s && s.poll_question, s && s.extra && s.extra.session].join('|');
+    const key = [m, s && s.poll_id, s && s.answer, s && s.results_visible, s && my[s.poll_id], status, sending, s && s.scene, s && JSON.stringify(s.scores), s && s.poll_question, s && s.extra && s.extra.session, s && s.extra && s.extra.reactions].join('|');
     if (key === lastKey && !force) return; lastKey = key; refs = {};
     let card;
     if (m === 'loading') card = h('div', { class: 'card' }, h('p', { class: 'ph-title' }, 'Connecting…'), h('p', { class: 'ph-sub' }, 'Make sure you are connected to the internet.'));
@@ -223,11 +253,12 @@ function Phone() {
       const sc = s.scores, w = sc.plato === sc.einstein ? null : (sc.plato > sc.einstein ? 'plato' : 'einstein');
       card = h('div', { class: 'card', style: 'text-align:center' }, h('p', { class: 'ph-sub' }, 'And the winner is…'), h('div', { class: 'verdict', style: 'color:' + (w ? P[w].glow : 'var(--gold)') }, w ? P[w].name : "It's a tie!"), h('p', { class: 'ph-sub' }, `PLATO ${sc.plato} – ${sc.einstein} EINSTEIN`));
     } else if (m === 'end') {
-      card = h('div', { class: 'card', style: 'text-align:center' }, h('p', { class: 'ph-title' }, 'Thanks for playing!'), h('p', { class: 'ph-sub' }, 'You can close this page.'));
+      card = h('div', { class: 'card', style: 'text-align:center' }, h('p', { class: 'ph-title' }, 'Thanks for playing!'), tier() ? h('p', { class: 'ph-title', style: 'font-size:24px;color:var(--gold)' }, tier()) : null, h('p', { class: 'ph-sub' }, 'You can close this page.'));
     } else {
       card = h('div', { class: 'card', style: 'text-align:center' }, h('div', { class: 'wait-anim', html: ART.box }), h('p', { class: 'ph-title' }, "You're in!"), h('p', { class: 'ph-sub' }, 'Keep this page open. The next vote will appear here automatically.'));
     }
-    main.replaceChildren(card, scoreLine() || '');
+    const showReacts = s && s.extra && s.extra.reactions && !['loading', 'voting'].includes(m);
+    main.replaceChildren(card, scoreLine() || '', showReacts ? reactBar : '');
     tick();
   }
   async function vote(choice) {
@@ -258,7 +289,22 @@ function Phone() {
 function Screen() {
   const root = $('#v-screen');
   const top = h('div', { class: 's-top' }), body = h('div', { class: 's-body' }), ticker = h('div', { class: 's-ticker hidden' }), net = h('div', { class: 's-net' }), conf = h('div', { class: 'confetti hidden' });
-  const stage = h('div', { class: 'stage' }, h('div', { class: 'beams', html: '<i></i><i></i><i></i>' }), top, body, ticker, conf, net);
+  const cueEl = h('div', { class: 'cue-ov hidden' }), rxLayer = h('div', { class: 'rx-layer' });
+  const stage = h('div', { class: 'stage' }, h('div', { class: 'beams', html: '<i></i><i></i><i></i>' }), top, body, ticker, conf, rxLayer, cueEl, net);
+  let lastCue = null, cueT;
+  function showCue(s) {
+    const c = s.extra && s.extra.cue; if (!c || c.id === lastCue) return;
+    const first = lastCue === null; lastCue = c.id;
+    if (first && B.now() - (c.t || 0) > 6000) return; // old cue from before this page opened
+    cueEl.textContent = String(c.text || '').slice(0, 24); cueEl.classList.remove('hidden'); cueEl.classList.remove('go'); void cueEl.offsetWidth; cueEl.classList.add('go');
+    clearTimeout(cueT); cueT = setTimeout(() => cueEl.classList.add('hidden'), 3400);
+  }
+  const RX = ['👏', '😂', '😮', '🔥'];
+  B.onReaction && B.onReaction(p => {
+    if (!S || !S.extra.reactions || !p || !RX.includes(p.e) || rxLayer.childElementCount > 40) return;
+    const el = h('span', { class: 'rx', style: `left:${4 + Math.random() * 88}%;animation-duration:${2.6 + Math.random() * 1.4}s` }, p.e);
+    rxLayer.append(el); setTimeout(() => el.remove(), 4200);
+  });
   const ov = h('div', { class: 'start-ov' }, LOGO(), h('button', { onclick: () => { ov.remove(); fullscreen(); wake(); } }, 'Start the show — full screen'),
     h('p', null, 'This screen follows the control desk automatically. Keys: F = full screen, H = hide the mouse.'));
   root.append(stage, ov);
@@ -283,7 +329,7 @@ function Screen() {
     return el;
   }
   function statsChart(H) {
-    H = H.map(x => ({ total: +x.total || 0, right: +x.right || 0, round: +x.round || 0 }));
+    H = H.map(x => ({ total: +x.total || 0, right: +x.right || 0, round: +x.round || 0, sd: !!x.sudden }));
     const W = 1000, Ht = 380, top = 40, base = 320, max = Math.max(1, ...H.map(x => x.total)), gw = W / H.length, bw = Math.min(70, gw * 0.3);
     let g = `<line x1="0" y1="${base}" x2="${W}" y2="${base}" stroke="#ffffff33" stroke-width="2"/>`;
     H.forEach((x, i) => {
@@ -292,7 +338,7 @@ function Screen() {
       g += `<rect class="cb" style="animation-delay:${(+d + 0.2).toFixed(2)}s" x="${cx + 4}" y="${base - hr}" width="${bw}" height="${hr}" rx="8" fill="#2fe089"/>`;
       g += `<text x="${cx - bw / 2 - 4}" y="${base - ht - 10}" text-anchor="middle" font-size="30" font-weight="800" fill="#f6f2ff">${x.total}</text>`;
       g += `<text x="${cx + bw / 2 + 4}" y="${base - hr - 10}" text-anchor="middle" font-size="30" font-weight="800" fill="#2fe089">${x.right}</text>`;
-      g += `<text x="${cx}" y="${base + 44}" text-anchor="middle" font-size="30" font-weight="800" fill="#a9a0d6">R${+x.round || i + 1}</text>`;
+      g += `<text x="${cx}" y="${base + 44}" text-anchor="middle" font-size="30" font-weight="800" fill="#a9a0d6">${x.sd ? 'SD' : 'R' + (+x.round || i + 1)}</text>`;
     });
     return h('div', { class: 'chart' }, h('div', { html: `<svg viewBox="0 0 ${W} ${Ht}" font-family="Outfit,system-ui,sans-serif">${g}</svg>` }),
       h('div', { class: 'legend' }, h('span', null, h('i', { style: 'background:#ffc531' }), 'Votes'), h('span', null, h('i', { style: 'background:#2fe089' }), 'Right answers')));
@@ -302,14 +348,14 @@ function Screen() {
     title: s => h('div', { class: 'big-logo' }, LOGO(), h('div', { class: 'duo' }, h('span', { class: 'p-c' }, 'Plato'), h('span', { class: 'vs' }, ' vs '), h('span', { class: 'e-c' }, 'Einstein')), h('div', { class: 'slogan' }, 'Two geniuses. One stage. Zero common sense.')),
     contestants: s => {
       const hl = s.extra.highlight;
-      const card = p => h('div', { class: `pcard ${p}` + (hl ? (hl === p ? ' on' : ' off') : ''), style: `--glow:${P[p].glow}` }, portrait(p), h('h2', { class: p === 'plato' ? 'p-c' : 'e-c' }, P[p].name), h('p', null, P[p].role), h('p', null, P[p].era));
+      const card = p => h('div', { class: `pcard ${p}` + (hl ? (hl === p ? ' on' : ' off') : ''), style: `--glow:${P[p].glow}` }, portrait(p), h('h2', { class: p === 'plato' ? 'p-c' : 'e-c' }, P[p].name), h('p', null, P[p].role), h('p', null, P[p].era), h('p', { class: 'fact' }, P[p].fact));
       return h('div', { class: 'duel' }, card('plato'), h('div', { class: 'vs-big' }, 'VS'), card('einstein'));
     },
     rules: s => h('div', { class: 'rules' }, h('h2', null, 'How to play'), h('ol', null,
       [['1', 'One player opens a mystery box.'], ['2', 'He describes the object. Truth… or lie?'], ['3', 'The other player asks 2 questions, then says TRUTH or LIE.'], ['4', 'You vote too! Scan the QR code.']].map(([n, t]) => h('li', null, h('b', null, n), t)))),
     round: s => {
       const t = s.teller, g = t ? other(t) : null;
-      return h('div', { class: 'round-scene' }, h('div', null, h('div', { class: 'rn' }, h('small', null, 'Round'), `${s.round || 1} / ${s.total_rounds || 6}`),
+      return h('div', { class: 'round-scene' }, h('div', null, s.extra.sudden ? h('div', { class: 'rn' }, h('small', null, 'Tie!'), 'Sudden death') : h('div', { class: 'rn' }, h('small', null, 'Round'), `${s.round || 1} / ${s.total_rounds || 6}`),
         t ? h('div', { class: 'who' }, h('span', { class: t === 'plato' ? 'p-c' : 'e-c' }, P[t].name), ' opens the box') : null,
         g ? h('div', { class: 'who2' }, P[g].name + ' must guess: truth or lie?') : null),
         h('div', { class: 'boxart', html: ART.box }));
@@ -319,7 +365,7 @@ function Screen() {
       refs.arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       ['cx', 'cy'].forEach(a => refs.arc.setAttribute(a, '50')); refs.arc.setAttribute('r', '45'); refs.arc.setAttribute('fill', 'none'); refs.arc.setAttribute('stroke', 'var(--gold)'); refs.arc.setAttribute('stroke-width', '8'); refs.arc.setAttribute('stroke-linecap', 'round'); refs.arc.setAttribute('stroke-dasharray', '282.7');
       const ring = h('div', { class: 'ring', html: '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="#ffffff22" stroke-width="8"/></svg>' });
-      ring.firstChild.append(refs.arc); ring.append(h('div', { class: 'num' }, refs.num, refs.cnt));
+      ring.firstChild.append(refs.arc); ring.append(h('div', { class: 'num' }, refs.num, refs.cnt)); refs.ring = ring;
       return h('div', { class: 'vote-scene' }, h('div', null, h('h2', null, s.poll_question || 'TRUTH or LIE?'),
         h('div', { class: 'vtiles' }, s.poll_options.map((o, i) => h('div', { class: 'vtile ' + optCls(o, i) }, o))),
         !s.poll_open && s.poll_id ? h('div', { class: 'closed-tag' }, 'Voting closed') : null), ring);
@@ -332,13 +378,22 @@ function Screen() {
     },
     box: s => h('div', { class: 'round-scene' }, h('div', null, h('div', { class: 'rn' }, h('small', null, 'Moment of truth'), "What's in the box?")), h('div', { class: 'boxart shake', html: ART.box })),
     reveal: s => {
-      const hi = (s.extra.history || []).find(x => x.poll === s.poll_id);
+      const hi = (s.extra.history || []).find(x => x.poll === (s.poll_id || 'nopoll') + ':' + (s.round || 0) + (s.extra.sudden ? ':sd' : ''));
       const c = (s.results && s.results.counts) || {}, tot = hi ? hi.total : ((s.results && s.results.total) || 0), right = hi ? hi.right : (c[s.answer] || 0);
       const col = s.answer === 'TRUTH' ? 'var(--truth)' : s.answer === 'LIE' ? 'var(--lie)' : 'var(--gold)';
       const pc = tot ? Math.round(100 * right / tot) : 0;
       return h('div', { class: 'reveal-scene' }, h('div', { class: 'ans', style: 'color:' + col }, s.answer === 'TRUTH' ? 'Truth!' : s.answer === 'LIE' ? 'Lie!' : (s.answer || '?')),
         s.object_name ? h('div', { class: 'obj' }, 'It was: ', h('span', null, s.object_name)) : null,
+        hi && hi.winner ? h('div', { class: 'pts', style: 'color:' + P[hi.winner].glow }, hi.winner === hi.guesser ? `${P[hi.guesser].name} guessed right! +1` : `${P[hi.winner].name} fooled ${P[other(hi.winner)].name}! +1`) : null,
         tot ? h('div', { class: 'aud-row' }, donut(pc), h('div', { class: 'aud-txt' }, h('b', null, right + ' / ' + tot), h('span', null, tot === 1 ? 'voter got it right' : 'voters got it right'))) : null);
+    },
+    call: s => {
+      const t = s.teller, g = t ? other(t) : null, c = s.extra.call && s.extra.call.key === (s.round || 0) + (s.extra.sudden ? ':sd' : '') ? s.extra.call.choice : null;
+      return h('div', { class: 'call-scene' }, g ? h('div', { class: 'port', html: ART[g] }) : null, h('div', null,
+        h('div', { class: 'who ' + (g === 'plato' ? 'p-c' : 'e-c') }, g ? P[g].name : ''),
+        c ? h('div', { class: 'call-ans', style: 'color:' + (c === 'TRUTH' ? 'var(--truth)' : 'var(--lie)') }, c === 'TRUTH' ? 'says TRUTH!' : 'says LIE!') : h('div', { class: 'call-wait' }, 'Truth... or lie?')));
+    },
+    qr: s => { const u = voteUrl(s); return h('div', { class: 'qr-big' }, h('div', { class: 'qrw', html: qrSvg(u) }), h('div', null, h('h2', null, 'Scan to play'), h('p', null, prettyUrl(u)), h('p', { class: 'slogan' }, 'Vote TRUTH or LIE from your phone.'))); 
     },
     intro: s => {
       const word = 'THINKERS SHOW'.split('').map((ch, i) => h('span', { class: 'ch', style: `animation-delay:${0.5 + i * 0.09}s` }, ch === ' ' ? '\u00a0' : ch));
@@ -347,7 +402,7 @@ function Screen() {
         h('div', { class: 'slogan' }, 'Two geniuses. One stage. Zero common sense.'));
     },
     stats: s => {
-      const H = (s.extra.history || []).slice().sort((a, b) => a.round - b.round);
+      const H = (s.extra.history || []).filter(x => x.total > 0).sort((a, b) => a.round - b.round);
       const T = H.reduce((a, x) => a + x.total, 0), R = H.reduce((a, x) => a + x.right, 0);
       const kpi = (n, l, c) => h('div', { class: 'kpi' }, h('b', { style: c ? 'color:' + c : '' }, n), h('span', null, l));
       return h('div', { class: 'stats-scene' }, h('h2', null, 'The audience in numbers'),
@@ -367,7 +422,7 @@ function Screen() {
       const w = winnerOf(s);
       return h('div', { class: 'winner-scene' }, h('div', { class: 'pre' }, w ? 'And the winner is…' : 'Final score'), w ? h('div', { class: 'port', html: ART[w] }) : null, h('div', { class: 'name', style: 'color:' + (w ? P[w].glow : 'var(--gold)') }, w ? P[w].name : "It's a tie!"), h('div', { class: 'slogan' }, `PLATO ${s.scores.plato || 0} – ${s.scores.einstein || 0} EINSTEIN`));
     },
-    end: s => h('div', { class: 'big-logo' }, h('div', { class: 'duo' }, 'Thank you!'), LOGO(), h('div', { class: 'slogan' }, 'Two geniuses. One stage. Zero common sense.')),
+    end: s => h('div', { class: 'big-logo' }, h('div', { class: 'duo' }, 'Thank you!'), LOGO(), h('div', { class: 'slogan' }, 'Two geniuses. One stage. Zero common sense.'), s.extra.credits ? h('div', { class: 'credits' }, s.extra.credits) : null),
     blank: s => h('div')
   };
 
@@ -378,10 +433,11 @@ function Screen() {
     stage.classList.toggle('blank', sc === 'blank');
     ticker.textContent = s.caption || ''; ticker.classList.toggle('hidden', !s.caption);
     conf.classList.toggle('hidden', !(sc === 'winner' && winnerOf(s)));
+    showCue(s);
     if (key === lastKey) return; lastKey = key;
     refs = {};
-    const showTop = !['welcome', 'title', 'intro', 'blank', 'end', 'winner', 'slide'].includes(sc);
-    top.replaceChildren(...(showTop ? [LOGO(), s.round ? h('div', { class: 's-round' }, `ROUND ${s.round} / ${s.total_rounds}`) : h('span'), mini(s)] : []));
+    const showTop = !['welcome', 'title', 'intro', 'blank', 'end', 'winner', 'slide', 'qr'].includes(sc);
+    top.replaceChildren(...(showTop ? [LOGO(), s.extra.sudden ? h('div', { class: 's-round' }, 'SUDDEN DEATH') : s.round ? h('div', { class: 's-round' }, `ROUND ${s.round} / ${s.total_rounds}`) : h('span'), mini(s)] : []));
     const node = scenes[sc](s);
     if (sc !== lastScene) node.classList.add('enter');
     body.replaceChildren(node);
@@ -395,6 +451,7 @@ function Screen() {
     const rem = Math.max(0, Date.parse(S.timer_end) - B.now()), tot = (S.timer_seconds || 20) * 1000;
     refs.arc.setAttribute('stroke-dashoffset', String(282.7 * (1 - rem / tot)));
     refs.arc.setAttribute('stroke', rem < 5000 ? 'var(--lie)' : 'var(--gold)');
+    if (refs.ring) refs.ring.classList.toggle('hurry', S.poll_open && rem > 0 && rem < 5000);
     refs.num.textContent = Math.ceil(rem / 1000);
   }
   let counting = false;
@@ -412,7 +469,7 @@ const SLOTS = [
   { id: 'intro', name: "Générique d'ouverture", music: 1 }, { id: 'bed', name: 'Fond musical', music: 1, loop: 1, vol: 0.35 },
   { id: 'plato', name: 'Entrée de Platon', music: 1 }, { id: 'einstein', name: "Entrée d'Einstein", music: 1 },
   { id: 'round', name: 'Début de manche' }, { id: 'suspense', name: 'Suspense (vote)', music: 1, loop: 1, vol: 0.6 },
-  { id: 'timeup', name: 'Fin du temps', vol: 0.7 }, { id: 'whoosh', name: 'Transition' },
+  { id: 'timeup', name: 'Fin du temps', vol: 0.7 }, { id: 'tick', name: 'Tic-tac (5 dernières s)', vol: 0.8 }, { id: 'whoosh', name: 'Transition' },
   { id: 'drumroll', name: 'Roulement de tambour' }, { id: 'chest', name: 'Ouverture du coffre' }, { id: 'truth', name: 'Vérité ! (ding)' }, { id: 'lie', name: 'Mensonge ! (trombone)' },
   { id: 'applause', name: 'Applaudissements' }, { id: 'laugh', name: 'Rires du public' }, { id: 'ooh', name: '« Ooooh » du public' },
   { id: 'winner', name: 'Victoire', music: 1 }, { id: 'outro', name: 'Générique de fin', music: 1 },
@@ -443,6 +500,7 @@ const AE = {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { toast('Ce navigateur ne gère pas le son.', true); return; }
       this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = store.get('ts_master', 0.9); this.master.connect(this.ctx.destination);
+      this.music = this.ctx.createGain(); this.music.connect(this.master); // music bus (can be ducked under speech)
       const b = this.ctx.createBuffer(1, 1, 22050), s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.ctx.destination); s.start(0);
       this.ctx.onstatechange = () => this.emit();
     }
@@ -472,7 +530,7 @@ const AE = {
     if (SLOT[id] && SLOT[id].music) this.stopMusic(0.6, id);
     if (this.src[id]) this.stop(id, 0.05);
     const g = this.ctx.createGain(); g.gain.value = c.vol;
-    const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = !!c.loop; s.connect(g); g.connect(this.master); s.start();
+    const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = !!c.loop; s.connect(g); g.connect((SLOT[id] && SLOT[id].music) || c.loop ? this.music : this.master); s.start();
     const rec = { s, g }; this.src[id] = rec;
     s.onended = () => { if (this.src[id] === rec) { delete this.src[id]; this.emit(); } };
     this.emit(); return true;
@@ -486,6 +544,8 @@ const AE = {
   stopMusic(fade = 0.6, except) { for (const id of Object.keys(this.src)) if (id !== except && SLOT[id] && (SLOT[id].music || this.c(id).loop)) this.stop(id, fade); },
   stopAll(fade = 0.3) { for (const id of Object.keys(this.src)) this.stop(id, fade); },
   setVol(id, v) { this.setCfg(id, { vol: v }); const p = this.src[id]; if (p) p.g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); },
+  ducked: false,
+  duck(on) { this.ducked = !!on; if (this.music) this.music.gain.setTargetAtTime(on ? 0.12 : 1, this.ctx.currentTime, 0.25); this.emit(); },
   setMaster(v) { store.set('ts_master', v); if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); },
   async importFile(id, file) {
     if (!file) return; if (file.size > 25e6) { toast('Fichier trop lourd (25 Mo max).', true); return; }
@@ -506,40 +566,47 @@ const DEF_ROUNDS = [
   { teller: 'einstein', object: 'Bluetooth speaker', answer: 'LIE', notes: 'Exemple.' },
   ...[7, 8, 9, 10].map(n => ({ teller: n % 2 ? 'plato' : 'einstein', object: '', answer: n % 2 ? 'TRUTH' : 'LIE', notes: '' }))
 ];
-const DEF_CFG = { v: 2, total: 6, voteSec: 0, autoSound: true, autoClose: true, rounds: DEF_ROUNDS, slides: [] };
+const DEF_CFG = { v: 2, total: 6, voteSec: 0, autoSound: true, autoClose: true, rounds: DEF_ROUNDS, slides: [], tiebreak: { teller: 'plato', object: '', answer: 'LIVE', notes: '' }, credits: '' };
 const VOTE_DUR = [0, 30, 45, 60, 90, 120, 180, 20, 15, 10];
 const durOpts = () => VOTE_DUR.map(v => h('option', { value: v }, v ? (v >= 60 ? (v / 60) + ' min' + (v % 60 ? ' ' + v % 60 + ' s' : '') : v + ' s') : 'Sans chrono (tu fermes)'));
 const SLIDE_POS = n => [['start', 'Après l’entrée des candidats'], ['rules', 'Après les règles'], ...Array.from({ length: n }, (_, i) => ['r' + (i + 1), 'Après la manche ' + (i + 1)]), ['end', 'Avant le classement final']];
 
 function buildSteps(cfg) {
   const st = [], add = o => st.push(o);
-  add({ title: 'Avant le show', note: 'Musique d’ambiance. L’écran affiche le QR code : le public se connecte.', scene: 'welcome', sound: 'bed', highlight: null, patch: { round: 0, caption: null } });
+  add({ title: 'Avant le show', note: 'Musique d’ambiance. L’écran affiche le QR code : le public se connecte.', scene: 'welcome', sound: 'bed', highlight: null, patch: { round: 0, caption: null }, extraPatch: { sudden: false } });
   add({ title: 'Générique d’ouverture', note: 'Animation du titre + générique. Le présentateur entre à la fin.', scene: 'intro', sound: 'intro' });
-  add({ title: 'Accueil du présentateur', note: '« Good evening and welcome to THE THINKERS SHOW! »', scene: 'title', sound: 'applause' });
+  add({ title: 'Accueil du présentateur', note: '« Good evening and welcome to THE THINKERS SHOW! » (afficher « APPLAUSE! » si la salle est timide)', scene: 'title', sound: 'applause' });
   add({ title: 'Entrée de Platon', note: 'Platon entre côté gauche et salue le public.', scene: 'contestants', highlight: 'plato', sound: 'plato' });
   add({ title: 'Entrée d’Einstein', note: 'Einstein entre côté droit.', scene: 'contestants', highlight: 'einstein', sound: 'einstein' });
   add({ title: 'Face à face', note: 'Les deux candidats se toisent. Petite pique entre eux.', scene: 'contestants', highlight: null, sound: 'ooh' });
-  const slides = pos => (cfg.slides || []).filter(d => d.pos === pos && (d.title || d.text)).forEach(d => add({ title: 'Diapo · ' + (d.title || 'sans titre'), note: 'Diapo affichée à l’écran. ' + (d.text || '').split('\n').filter(Boolean).length + ' ligne(s).', scene: 'slide', slide: { title: d.title || '', lines: (d.text || '').split('\n').map(x => x.trim()).filter(Boolean) }, sound: d.sound || null, stop: !!d.sound }));
+  const slides = pos => (cfg.slides || []).filter(d => d.pos === pos && (d.title || d.text)).forEach(d => add({ title: 'Diapo · ' + (d.title || 'sans titre'), note: 'Diapo affichée à l’écran. ' + (d.text || '').split('\n').filter(Boolean).length + ' ligne(s).', scene: 'slide', slide: { title: d.title || '', lines: (d.text || '').split('\n').map(x => x.trim()).filter(Boolean) }, sound: d.sound || null, stop: !!d.sound, duck: true }));
   slides('start');
-  add({ title: 'Les règles', note: 'Le présentateur explique les règles (30 s max). Le QR code reste affiché.', scene: 'rules', sound: 'bed' });
+  add({ title: 'Les règles', note: 'Le présentateur explique les règles (30 s max). La musique passe en fond, le QR code reste affiché.', scene: 'rules', sound: 'bed', duck: true });
+  const roundSteps = (r, n, L, tieOnly) => {
+    const t = r.teller === 'einstein' ? 'einstein' : 'plato', g = other(t), obj = r.object || '(objet non défini)';
+    const ans = r.answer === 'TRUTH' ? 'TRUTH' : r.answer === 'LIE' ? 'LIE' : null; // null = decided live on stage
+    const base = { round: n, tieOnly };
+    add(Object.assign({}, base, { title: `${L} · Annonce`, note: `${P[t].fr} ouvre la boîte. Objet secret : ${obj} — ` + (ans ? `il va ${ans === 'TRUTH' ? 'dire la VÉRITÉ' : 'MENTIR'}.` : 'il décide sur scène : vérité ou mensonge.'), scene: 'round', sound: 'round', stop: true, patch: { round: n, teller: t, total_rounds: cfg.total, caption: null }, extraPatch: { sudden: !!tieOnly } }));
+    add(Object.assign({}, base, { title: `${L} · Description`, note: `${P[t].fr} décrit l’objet. ${P[g].fr} pose 2 questions max.` + (r.notes ? ' Idée : ' + r.notes : ''), scene: 'round', stop: true }));
+    add(Object.assign({}, base, { title: `${L} · Vote du public`, note: cfg.voteSec ? `Le vote s’ouvre (${cfg.voteSec} s) et se ferme tout seul à la fin du chrono.` : 'Le vote s’ouvre SANS chrono. Appuie sur SUIVANT quand tu veux le fermer.', action: 'open', question: `${P[t].name}: TRUTH or LIE?`, sound: 'suspense' }));
+    add(Object.assign({}, base, { title: `${L} · Fin du vote`, note: 'Le vote est fermé.', action: 'close', sound: 'timeup', stop: true }));
+    add(Object.assign({}, base, { title: `${L} · Choix de ${P[g].fr}`, note: `${P[g].fr} annonce sa réponse. Touche ce qu’il dit : l’écran l’affiche en grand et les points seront comptés tout seuls au verdict.`, action: 'call', scene: 'call', guesser: g }));
+    if (!tieOnly) add(Object.assign({}, base, { title: `${L} · Avis du public`, note: 'Les résultats du public s’affichent.', action: 'results', sound: 'whoosh' }));
+    add(Object.assign({}, base, { title: `${L} · On ouvre la boîte`, note: `Suspense… ${P[t].fr} ouvre la boîte et sort l’objet sur le « ta-da ».`, scene: 'box', sound: 'chest', stop: true }));
+    add(Object.assign({}, base, { title: `${L} · Verdict`, note: ans ? `C’était ${ans === 'TRUTH' ? 'la VÉRITÉ' : 'un MENSONGE'} : ${obj}.` : 'Décidé sur scène : touche VRAI ou FAUX selon ce qu’a fait le candidat.', action: 'reveal', answer: ans, object: r.object || null, sound: ans ? (ans === 'TRUTH' ? 'truth' : 'lie') : null }));
+    add(Object.assign({}, base, { title: `${L} · Scores`, note: 'Les points ont été comptés au verdict. Boutons de correction si besoin.', scene: 'scores', sound: 'applause', scoring: { teller: t, guesser: g } }));
+  };
   cfg.rounds.slice(0, cfg.total).forEach((r, i) => {
     if (i === 0) slides('rules');
-    const n = i + 1, t = r.teller === 'einstein' ? 'einstein' : 'plato', g = other(t), obj = r.object || '(objet non défini)', truth = r.answer === 'TRUTH';
-    add({ round: n, title: `M${n} · Annonce`, note: `${P[t].fr} ouvre la boîte. Objet secret : ${obj} — il va ${truth ? 'dire la VÉRITÉ' : 'MENTIR'}.`, scene: 'round', sound: 'round', stop: true, patch: { round: n, teller: t, total_rounds: cfg.total, caption: null } });
-    add({ round: n, title: `M${n} · Description`, note: `${P[t].fr} décrit l’objet. ${P[g].fr} pose 2 questions max, puis annonce TRUTH ou LIE.` + (r.notes ? ' Idée : ' + r.notes : ''), scene: 'round', stop: true });
-    add({ round: n, title: `M${n} · Vote du public`, note: cfg.voteSec ? `Le vote s’ouvre (${cfg.voteSec} s) et se ferme tout seul à la fin du chrono.` : 'Le vote s’ouvre SANS chrono. Appuie sur SUIVANT quand tu veux le fermer.', action: 'open', question: `${P[t].name}: TRUTH or LIE?`, sound: 'suspense' });
-    add({ round: n, title: `M${n} · Fin du vote`, note: 'Le vote est fermé.', action: 'close', sound: 'timeup', stop: true });
-    add({ round: n, title: `M${n} · Avis du public`, note: 'Les résultats du public s’affichent.', action: 'results', sound: 'whoosh' });
-    add({ round: n, title: `M${n} · On ouvre la boîte`, note: `Suspense… ${P[t].fr} ouvre la boîte et sort l’objet sur le « ta-da ».`, scene: 'box', sound: 'chest', stop: true });
-    add({ round: n, title: `M${n} · Verdict`, note: `C’était ${truth ? 'la VÉRITÉ' : 'un MENSONGE'} : ${obj}.`, action: 'reveal', answer: truth ? 'TRUTH' : 'LIE', object: r.object || null, sound: truth ? 'truth' : 'lie' });
-    add({ round: n, title: `M${n} · Points`, note: `${P[g].fr} a deviné juste → +1 ${P[g].fr}. Sinon → +1 ${P[t].fr}.`, scene: 'scores', sound: 'applause', scoring: { teller: t, guesser: g } });
-    slides('r' + n);
+    roundSteps(r, i + 1, 'M' + (i + 1), false);
+    slides('r' + (i + 1));
   });
   slides('end');
   add({ title: 'Le public en chiffres', note: 'Graphique : votants et bonnes réponses du public, manche par manche.', scene: 'stats', sound: 'whoosh', stop: true });
-  add({ title: 'Classement final', note: 'Le présentateur fait monter le suspense.', scene: 'scores', sound: 'drumroll', stop: true, patch: { caption: null } });
-  add({ title: 'Le gagnant', note: 'Annonce du vainqueur, applaudissements.', scene: 'winner', sound: 'winner' });
-  add({ title: 'Fin de l’émission', note: '« Thank you and good night! » Générique de fin.', scene: 'end', sound: 'outro' });
+  add({ title: 'Classement final', note: 'Le présentateur fait monter le suspense. En cas d’égalité, SUIVANT lance la mort subite.', scene: 'scores', sound: 'drumroll', stop: true, patch: { caption: null } });
+  roundSteps(cfg.tiebreak || { teller: 'plato', object: '', answer: 'LIVE' }, cfg.total + 1, 'Mort subite', true);
+  add({ title: 'Le gagnant', note: 'Annonce du vainqueur, applaudissements.', scene: 'winner', sound: 'winner', extraPatch: { sudden: false } });
+  add({ title: 'Fin de l’émission', note: '« Thank you and good night! » Générique de fin.', scene: 'end', sound: 'outro', extraPatch: { credits: cfg.credits || null } });
   return st;
 }
 
@@ -571,7 +638,7 @@ function Admin() {
   }
 
   // --- main ---
-  let started = false;
+  let started = false, elapsedEl = null;
   function start() {
     if (started) return; started = true;
     const top = h('div', { class: 'a-top' });
@@ -583,7 +650,16 @@ function Admin() {
     const master = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: store.get('ts_master', 0.9), style: 'width:120px', oninput: e => AE.setMaster(+e.target.value), 'aria-label': 'Volume général' });
     const stopBtn = h('button', { class: 'btn sm red', onclick: () => AE.stopAll(0.5) }, 'Stop sons');
     const testBtn = h('button', { class: 'btn sm', onclick: () => AE.test() }, 'Tester le son');
-    top.append(LOGO(), netPill, sndBtn, testBtn, h('span', { class: 'pill' }, 'Vol.', master), stopBtn);
+    elapsedEl = h('span', { class: 'pill' }, 'Show 0:00');
+    const duckBtn = h('button', { class: 'btn sm', onclick: () => AE.duck(!AE.ducked) });
+    AE.on(() => { duckBtn.textContent = AE.ducked ? 'Musique basse (parole)' : 'Musique normale'; duckBtn.className = 'btn sm ' + (AE.ducked ? 'blue' : ''); }); duckBtn.textContent = 'Musique normale';
+    document.addEventListener('keydown', e => { // presentation clickers send PageDown/PageUp
+      const tg = e.target && e.target.tagName; if (/INPUT|TEXTAREA|SELECT/.test(tg || '')) return;
+      if (['PageDown', 'ArrowRight', ' '].includes(e.key)) { e.preventDefault(); if (tab === 'desk') goNext(); }
+      else if (['PageUp', 'ArrowLeft'].includes(e.key)) { e.preventDefault(); if (tab === 'desk') runStep(Math.max(0, cur - 1)); }
+      else if (e.key === 'Escape') AE.stopAll(0.4);
+    });
+    top.append(LOGO(), netPill, elapsedEl, sndBtn, duckBtn, testBtn, h('span', { class: 'pill' }, 'Vol.', master), stopBtn);
     const updSnd = () => { sndBtn.textContent = AE.ready ? (AE.loading ? 'Sons : chargement…' : 'Son actif') : 'Activer le son'; sndBtn.className = 'btn sm ' + (AE.ready ? 'green' : 'gold'); };
     AE.on(updSnd); updSnd();
     const TABS = [['desk', 'Régie'], ['sounds', 'Sons'], ['rounds', 'Manches'], ['slides', 'Diapos'], ['settings', 'Réglages']];
@@ -605,34 +681,60 @@ function Admin() {
 
   function revealPatch(answer, object) {
     const s = S || {}, ex = Object.assign({}, s.extra || {});
-    const res = (s.results && s.results.counts) ? s.results : (tallyData && tallyData.poll === s.poll_id ? tallyData : null);
-    if (s.poll_id && res) {
-      const hist = (ex.history || []).filter(x => x.poll !== s.poll_id);
-      hist.push({ poll: s.poll_id, round: s.round || hist.length + 1, total: res.total || 0, right: (res.counts || {})[answer] || 0, answer });
-      ex.history = hist.slice(-12);
-    }
-    return { scene: 'reveal', answer, object_name: object || null, extra: ex };
+    const key = (s.poll_id || 'nopoll') + ':' + (s.round || 0) + (ex.sudden ? ':sd' : '');
+    const pollIsThisRound = !!s.poll_id && ex.pollKey === (s.round || 0) + (ex.sudden ? ':sd' : ''); // ignore a vote left over from an earlier round
+    const res0 = (s.results && s.results.counts) ? s.results : (tallyData && tallyData.poll === s.poll_id ? tallyData : null), res = pollIsThisRound ? res0 : null;
+    const hist = (ex.history || []).slice(), prev = hist.find(x => x.poll === key);
+    const teller = s.teller || null, guesser = teller ? other(teller) : null;
+    const call = ex.call && ex.call.key === (s.round || 0) + (ex.sudden ? ':sd' : '') ? ex.call.choice : null;
+    const scores = Object.assign({ plato: 0, einstein: 0 }, s.scores || {});
+    let winner = prev ? prev.winner : null, scored = prev ? !!prev.scored : false;
+    if (call && teller && !scored) { winner = call === answer ? guesser : teller; scores[winner] = (scores[winner] || 0) + 1; scored = true; } // Box of Lies rule: right guess = +1 guesser, else +1 describer
+    const entry = { poll: key, round: s.round || hist.length + 1, total: res ? (res.total || 0) : (prev ? prev.total : 0), right: res ? ((res.counts || {})[answer] || 0) : (prev ? prev.right : 0), answer, teller, guesser, winner, scored, sudden: !!ex.sudden };
+    ex.history = hist.filter(x => x.poll !== key).concat([entry]).slice(-14);
+    return { scene: 'reveal', answer, object_name: object || null, extra: ex, scores };
+  }
+  const markPoll = () => B.update(withExtra({ extra: { pollKey: ((S && S.round) || 0) + (S && S.extra.sudden ? ':sd' : '') } }));
+  const isTie = () => { const sc = (S && S.scores) || {}; return (sc.plato || 0) === (sc.einstein || 0); };
+  function goNext() { let j = cur + 1; while (steps[j] && steps[j].tieOnly && !isTie()) j++; if (steps[j]) runStep(j); }
+  function setCall(choice) {
+    if (!S) return; if (cfg.autoSound !== false) AE.play('whoosh');
+    return act(() => B.update(withExtra({ scene: 'call', extra: { call: { poll: S.poll_id, key: (S.round || 0) + (S.extra.sudden ? ':sd' : ''), choice } } })));
+  }
+  function liveReveal(answer, object) {
+    if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play(answer === 'TRUTH' ? 'truth' : 'lie'); }
+    return act(() => B.update(revealPatch(answer, object)));
   }
   async function runStep(i) {
     const st = steps[i]; if (!st) return;
-    cur = i; store.set('ts_cur', i); if (deskUpd) deskUpd();
+    cur = i; store.set('ts_cur', i);
+    if (i >= 1 && !store.get('ts_t0', 0)) store.set('ts_t0', Date.now());
+    if (deskUpd) deskUpd();
     if (cfg.autoSound !== false) { if (st.stop) AE.stopMusic(0.6); if (st.sound) AE.play(st.sound); }
+    if ('duck' in st) AE.duck(st.duck); else if (st.sound && SLOT[st.sound] && SLOT[st.sound].music) AE.duck(false);
     await act(async () => {
-      if (st.action === 'open') await B.openVote(st.question, ['TRUTH', 'LIE'], cfg.voteSec || 0);
+      if (st.action === 'open') { await B.openVote(st.question, ['TRUTH', 'LIE'], cfg.voteSec || 0); await markPoll(); }
       else if (st.action === 'close') await B.closeVote();
       else if (st.action === 'results') await B.showResults();
-      else if (st.action === 'reveal') await B.update(revealPatch(st.answer, st.object));
-      if (st.scene || st.patch || 'highlight' in st) {
+      else if (st.action === 'reveal' && st.answer) await B.update(revealPatch(st.answer, st.object));
+      if (st.scene || st.patch || 'highlight' in st || st.extraPatch) {
         const p = Object.assign({}, st.scene ? { scene: st.scene } : {}, st.patch || {});
         if ('highlight' in st) p.extra = { highlight: st.highlight };
         if (st.slide) p.extra = Object.assign(p.extra || {}, { slide: st.slide });
+        if (st.extraPatch) p.extra = Object.assign(p.extra || {}, st.extraPatch);
         await B.update(withExtra(p));
       }
     });
   }
+  let lastTick = 0;
   async function adminTick() {
     const s = S; if (!s) return;
     if (tab === 'desk' && deskTimer) deskTimer();
+    if (elapsedEl) { const t0 = store.get('ts_t0', 0); if (t0) { const e = Math.floor((Date.now() - t0) / 1000); elapsedEl.textContent = 'Show ' + Math.floor(e / 60) + ':' + String(e % 60).padStart(2, '0'); } else elapsedEl.textContent = 'Show 0:00'; }
+    if (s.poll_open && s.timer_end) { // tick-tock for the last 5 seconds
+      const rem = Math.ceil((Date.parse(s.timer_end) - B.now()) / 1000);
+      if (rem >= 1 && rem <= 5 && rem !== lastTick) { lastTick = rem; if (cfg.autoSound !== false) AE.play('tick'); }
+    }
     if (s.poll_open && s.timer_end && cfg.autoClose !== false && B.now() > Date.parse(s.timer_end) && Date.now() - closing > 4000) {
       closing = Date.now();
       if (steps[cur] && steps[cur].action === 'open' && steps[cur + 1] && steps[cur + 1].action === 'close') await runStep(cur + 1);
@@ -654,20 +756,20 @@ function Admin() {
     // conductor
     const curBox = h('div'), list = h('div', { class: 'steps' });
     const prevB = h('button', { class: 'btn', onclick: () => runStep(Math.max(0, cur - 1)) }, '◀ Retour');
-    const nextB = h('button', { class: 'btn gold', onclick: () => runStep(cur + 1) }, 'SUIVANT ▶');
+    const nextB = h('button', { class: 'btn gold', onclick: () => goNext() }, 'SUIVANT ▶');
     const nextInfo = h('div', { class: 'next-prev' });
-    const stepBtns = steps.map((st, i) => h('button', { class: 'step', onclick: () => runStep(i) }, h('span', { class: 'i' }, i + 1), h('span', null, st.title), st.sound ? h('span', { class: 'snd' }, '♪ ' + AE.c(st.sound).name) : null));
+    const stepBtns = steps.map((st, i) => h('button', { class: 'step', onclick: () => runStep(i) }, h('span', { class: 'i' }, i + 1), h('span', null, st.title, st.tieOnly ? h('small', { class: 'tie' }, ' si égalité') : null), st.sound ? h('span', { class: 'snd' }, '♪ ' + AE.c(st.sound).name) : null));
     list.append(...stepBtns);
     const col1 = h('div', { class: 'panel' }, h('h3', null, 'Conducteur'), curBox, h('div', { class: 'navrow' }, prevB, nextB), nextInfo, list);
 
     // live controls
-    const sceneBtns = [['welcome', 'Accueil + QR'], ['intro', 'Intro animée'], ['title', 'Logo'], ['contestants', 'Candidats'], ['rules', 'Règles'], ['round', 'Manche'], ['vote', 'Vote'], ['results', 'Résultats'], ['box', 'Boîte'], ['reveal', 'Révélation'], ['scores', 'Scores'], ['stats', 'Stats public'], ['winner', 'Gagnant'], ['end', 'Fin'], ['blank', 'Écran noir']]
+    const sceneBtns = [['welcome', 'Accueil + QR'], ['intro', 'Intro animée'], ['title', 'Logo'], ['contestants', 'Candidats'], ['rules', 'Règles'], ['round', 'Manche'], ['vote', 'Vote'], ['results', 'Résultats'], ['box', 'Boîte'], ['reveal', 'Révélation'], ['call', 'Choix candidat'], ['scores', 'Scores'], ['stats', 'Stats public'], ['qr', 'QR plein écran'], ['winner', 'Gagnant'], ['end', 'Fin'], ['blank', 'Écran noir']]
       .map(([k, l]) => h('button', { class: 'btn sm', 'data-k': k, onclick: () => act(() => B.update({ scene: k })) }, l));
     const hlBtns = [['plato', 'Focus Platon', 'orange'], ['einstein', 'Focus Einstein', 'blue'], [null, 'Les deux', '']].map(([k, l, c]) => h('button', { class: 'btn sm ' + c, onclick: () => act(() => B.update(withExtra({ scene: 'contestants', extra: { highlight: k } }))) }, l));
     const q = h('input', { type: 'text', value: 'TRUTH or LIE?', 'aria-label': 'Question du vote' });
     const secs = h('select', { 'aria-label': 'Durée' }, durOpts());
     secs.value = String(cfg.voteSec);
-    const openB = h('button', { class: 'btn green', onclick: () => { if (cfg.autoSound !== false) AE.play('suspense'); act(() => B.openVote(q.value.trim() || 'TRUTH or LIE?', ['TRUTH', 'LIE'], +secs.value)); } }, 'Ouvrir le vote');
+    const openB = h('button', { class: 'btn green', onclick: () => { if (cfg.autoSound !== false) AE.play('suspense'); act(async () => { await B.openVote(q.value.trim() || 'TRUTH or LIE?', ['TRUTH', 'LIE'], +secs.value); await markPoll(); }); } }, 'Ouvrir le vote');
     const closeB = h('button', { class: 'btn red', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.4); AE.play('timeup'); } act(() => B.closeVote()); } }, 'Fermer');
     const resB = h('button', { class: 'btn', onclick: () => act(() => B.showResults()) }, 'Montrer résultats');
     const vStatus = h('div', { class: 'row', style: 'margin-top:8px' }), tallyBox = h('div', { class: 'tally' });
@@ -678,12 +780,15 @@ function Admin() {
     const addScore = (p, d) => act(() => { const sc = Object.assign({ plato: 0, einstein: 0 }, (S && S.scores) || {}); sc[p] = Math.max(0, (sc[p] || 0) + d); return B.update({ scores: sc }); });
     const sb = p => h('div', { class: 'sb' }, h('div', { style: 'font-weight:800' }, P[p].fr), scoreN[p], h('div', { class: 'g2' }, h('button', { class: 'btn sm', onclick: () => addScore(p, -1) }, '−1'), h('button', { class: 'btn sm gold', onclick: () => addScore(p, 1) }, '+1')));
     const quick = h('div', { class: 'g2', style: 'margin-top:8px' });
+    const cueBtns = ['APPLAUSE!', 'LAUGH!', 'OOOH!', 'CHEER!', 'SILENCE...'].map(t => h('button', { class: 'btn sm', onclick: () => act(() => B.update(withExtra({ extra: { cue: { text: t, id: uuid(), t: B.now() } } }))) }, t));
+    const rxBtn = h('button', { class: 'btn sm', onclick: () => act(() => B.update(withExtra({ extra: { reactions: !(S && S.extra.reactions) } }))) });
     const cap = h('input', { type: 'text', placeholder: 'Bandeau en bas de l’écran (ex. : Next round after the break!)', 'aria-label': 'Bandeau' });
     const col2 = h('div', { class: 'grid' },
       h('div', { class: 'panel' }, h('h3', null, 'Vote du public'), h('label', { class: 'f' }, 'Question', q), h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, secs), openB, closeB), h('div', { class: 'row', style: 'margin-top:8px' }, resB), vStatus, tallyBox),
       h('div', { class: 'panel' }, h('h3', null, 'Révélation'), objIn, h('div', { class: 'g2', style: 'margin-top:8px' }, revT, revL)),
       h('div', { class: 'panel' }, h('h3', null, 'Scores'), h('div', { class: 'scorebox' }, sb('plato'), sb('einstein')), quick),
       h('div', { class: 'panel' }, h('h3', null, 'Écran projeté'), h('div', { class: 'g3' }, sceneBtns), h('div', { class: 'g3', style: 'margin-top:8px' }, hlBtns),
+        h('h3', { style: 'margin-top:14px' }, 'Panneaux pour le public (3 s à l’écran)'), h('div', { class: 'g3' }, cueBtns), h('div', { class: 'row', style: 'margin-top:8px' }, rxBtn, h('span', { class: 'help' }, 'Les téléphones peuvent envoyer 👏 😂 😮 🔥 qui flottent sur l’écran.')),
         h('div', { class: 'row', style: 'margin-top:10px' }, h('div', { class: 'grow' }, cap), h('button', { class: 'btn sm gold', onclick: () => act(() => B.update({ caption: cap.value.trim() || null })) }, 'Afficher'), h('button', { class: 'btn sm', onclick: () => { cap.value = ''; act(() => B.update({ caption: null })); } }, 'Effacer'))));
 
     // sound pads
@@ -699,7 +804,10 @@ function Admin() {
       const st = steps[cur], nx = steps[cur + 1];
       curBox.replaceChildren(st ? h('div', { class: 'cur' }, h('div', { class: 'k' }, `Étape ${cur + 1} / ${steps.length}` + (st.round ? ` · Manche ${st.round}` : '')), h('h2', null, st.title), h('p', null, st.note),
         h('div', { class: 'meta' }, st.sound ? h('span', { class: 'tag' }, '♪ ' + AE.c(st.sound).name) : null, st.scene ? h('span', { class: 'tag' }, 'Écran : ' + st.scene) : null, st.action ? h('span', { class: 'tag' }, ({ open: 'Ouvre le vote', close: 'Ferme le vote', results: 'Résultats', reveal: 'Révélation' })[st.action]) : null),
-        st.scoring ? h('div', { class: 'g2', style: 'margin-top:10px' }, h('button', { class: 'btn gold', onclick: () => addScore(st.scoring.guesser, 1) }, `+1 ${P[st.scoring.guesser].fr} (a deviné)`), h('button', { class: 'btn', onclick: () => addScore(st.scoring.teller, 1) }, `+1 ${P[st.scoring.teller].fr} (a bluffé)`)) : null)
+        st.action === 'call' ? h('div', { class: 'g2', style: 'margin-top:10px' }, h('button', { class: 'btn green', style: 'min-height:56px', onclick: () => setCall('TRUTH') }, `${P[st.guesser].fr} dit TRUTH`), h('button', { class: 'btn red', style: 'min-height:56px', onclick: () => setCall('LIE') }, `${P[st.guesser].fr} dit LIE`)) : null,
+        st.action === 'call' && S && S.extra.call && S.extra.call.key === (S.round || 0) + (S.extra.sudden ? ':sd' : '') ? h('p', { class: 'help' }, 'Réponse enregistrée : ' + S.extra.call.choice) : null,
+        st.action === 'reveal' && !st.answer ? h('div', { class: 'g2', style: 'margin-top:10px' }, h('button', { class: 'btn green', style: 'min-height:56px', onclick: () => liveReveal('TRUTH', st.object) }, 'C’était VRAI'), h('button', { class: 'btn red', style: 'min-height:56px', onclick: () => liveReveal('LIE', st.object) }, 'C’était FAUX')) : null,
+        st.scoring ? h('div', { class: 'g2', style: 'margin-top:10px' }, h('button', { class: 'btn sm', onclick: () => addScore(st.scoring.guesser, 1) }, `Correction : +1 ${P[st.scoring.guesser].fr}`), h('button', { class: 'btn sm', onclick: () => addScore(st.scoring.teller, 1) }, `Correction : +1 ${P[st.scoring.teller].fr}`)) : null)
         : h('div', { class: 'cur' }, h('div', { class: 'k' }, 'Prêt'), h('h2', null, 'Appuie sur SUIVANT pour lancer l’étape 1'), h('p', null, steps[0].note)));
       nextInfo.textContent = nx ? 'Ensuite : ' + nx.title : 'Dernière étape.';
       nextB.disabled = !nx;
@@ -710,6 +818,7 @@ function Admin() {
         scoreN.plato.textContent = S.scores.plato || 0; scoreN.einstein.textContent = S.scores.einstein || 0;
         const t = S.teller; quick.replaceChildren(...(t ? [h('button', { class: 'btn sm', onclick: () => addScore(other(t), 1) }, `+1 ${P[other(t)].fr} (a deviné)`), h('button', { class: 'btn sm', onclick: () => addScore(t, 1) }, `+1 ${P[t].fr} (a bluffé)`)] : []));
         openB.disabled = false; closeB.disabled = !S.poll_open;
+        rxBtn.textContent = 'Réactions du public : ' + (S.extra.reactions ? 'ON' : 'OFF'); rxBtn.className = 'btn sm ' + (S.extra.reactions ? 'green' : '');
         deskTally(); deskTimer();
       }
     };
@@ -764,7 +873,7 @@ function Admin() {
         return h('div', { class: 'rrow' }, h('div', { class: 'n' }, i + 1),
           h('select', { onchange: e => upd('teller', e.target.value), 'aria-label': 'Qui ouvre la boîte' }, h('option', { value: 'plato' }, 'Platon ouvre'), h('option', { value: 'einstein' }, 'Einstein ouvre')),
           h('input', { type: 'text', value: r.object, placeholder: 'Objet, en anglais (affiché à l’écran)', onchange: e => upd('object', e.target.value.trim()), 'aria-label': 'Objet' }),
-          h('select', { onchange: e => upd('answer', e.target.value), 'aria-label': 'Vérité ou mensonge' }, h('option', { value: 'TRUTH' }, 'dit la VÉRITÉ'), h('option', { value: 'LIE' }, 'MENT')),
+          h('select', { onchange: e => upd('answer', e.target.value), 'aria-label': 'Vérité ou mensonge' }, h('option', { value: 'TRUTH' }, 'dit la VÉRITÉ'), h('option', { value: 'LIE' }, 'MENT'), h('option', { value: 'LIVE' }, 'décide sur scène')),
           h('input', { class: 'notes', type: 'text', value: r.notes, placeholder: 'Idée de description / mensonge (aide-mémoire)', onchange: e => upd('notes', e.target.value.trim()), 'aria-label': 'Notes' }));
       }));
       [...box.children].forEach((row, i) => { const sel = row.querySelectorAll('select'); sel[0].value = cfg.rounds[i].teller; sel[1].value = cfg.rounds[i].answer; });
@@ -772,7 +881,20 @@ function Admin() {
     content();
     return h('div', { class: 'panel' }, h('h3', null, 'Préparation des manches (secret — visible seulement en régie)'),
       h('div', { class: 'g2', style: 'max-width:520px;margin-bottom:12px' }, h('label', { class: 'f' }, 'Nombre de manches', total), h('label', { class: 'f' }, 'Durée du vote', vs)), box,
-      h('p', { class: 'help' }, 'Ces réglages construisent le conducteur (onglet Régie) et sont enregistrés sur cet appareil. Le nom de l’objet s’affiche à l’écran au moment du verdict.'));
+      h('p', { class: 'help' }, 'Ces réglages construisent le conducteur (onglet Régie) et sont enregistrés sur cet appareil. Le nom de l’objet s’affiche à l’écran au moment du verdict. « Décide sur scène » = comme dans la vraie émission, le candidat choisit en direct ; tu touches VRAI ou FAUX au verdict.'),
+      tieBox(), creditsBox());
+    function tieBox() {
+      const tb = cfg.tiebreak = cfg.tiebreak || { teller: 'plato', object: '', answer: 'LIVE', notes: '' };
+      const upd = (k, v) => { tb[k] = v; saveCfg(); };
+      const sel1 = h('select', { onchange: e => upd('teller', e.target.value) }, h('option', { value: 'plato' }, 'Platon ouvre'), h('option', { value: 'einstein' }, 'Einstein ouvre'));
+      const sel2 = h('select', { onchange: e => upd('answer', e.target.value) }, h('option', { value: 'TRUTH' }, 'dit la VÉRITÉ'), h('option', { value: 'LIE' }, 'MENT'), h('option', { value: 'LIVE' }, 'décide sur scène'));
+      sel1.value = tb.teller; sel2.value = tb.answer;
+      return h('div', { class: 'rrow', style: 'margin-top:14px;border-color:var(--gold)' }, h('div', { class: 'n' }, 'MS'), sel1, h('input', { type: 'text', value: tb.object, placeholder: 'Objet de la mort subite (si égalité)', onchange: e => upd('object', e.target.value.trim()) }), sel2,
+        h('p', { class: 'help notes', style: 'margin:0' }, 'Mort subite : jouée seulement si les scores sont à égalité après la dernière manche (SUIVANT la saute sinon).'));
+    }
+    function creditsBox() {
+      return h('label', { class: 'f', style: 'margin-top:14px' }, 'Générique de fin (noms de l’équipe, affichés sur l’écran final)', h('input', { type: 'text', value: cfg.credits || '', placeholder: 'Host: … · Plato: … · Einstein: … · Régie: …', onchange: e => { cfg.credits = e.target.value.trim(); saveCfg(); } }));
+    }
   }
 
   // ---------- Diapos tab ----------
@@ -801,19 +923,21 @@ function Admin() {
     const b = baseUrl(), L = LOCAL ? '?local' : '';
     const vurl = h('input', { type: 'url', value: (S && S.vote_url) || '', placeholder: 'Lien court (optionnel), ex. : https://bit.ly/thinkers' });
     const tgl = (k, label) => h('label', { class: 'row', style: 'font-weight:600' }, h('input', { type: 'checkbox', checked: cfg[k] !== false, onchange: e => { cfg[k] = e.target.checked; saveCfg(); } }), label);
-    let armed = false; const resetB = h('button', { class: 'btn red', onclick: async () => { if (!armed) { armed = true; resetB.textContent = 'Confirmer : tout remettre à zéro ?'; setTimeout(() => { armed = false; resetB.textContent = 'Remettre le show à zéro'; }, 4000); return; } await act(async () => { await B.reset(); await B.update({ extra: { session: uuid() } }); }, 'Show remis à zéro'); cur = -1; store.set('ts_cur', -1); armed = false; resetB.textContent = 'Remettre le show à zéro'; } }, 'Remettre le show à zéro');
+    let armed = false; const resetB = h('button', { class: 'btn red', onclick: async () => { if (!armed) { armed = true; resetB.textContent = 'Confirmer : tout remettre à zéro ?'; setTimeout(() => { armed = false; resetB.textContent = 'Remettre le show à zéro'; }, 4000); return; } await act(async () => { await B.reset(); await B.update({ extra: { session: uuid() } }); }, 'Show remis à zéro'); cur = -1; store.set('ts_cur', -1); store.set('ts_t0', 0); armed = false; resetB.textContent = 'Remettre le show à zéro'; } }, 'Remettre le show à zéro');
     const newPin = h('input', { type: 'text', placeholder: 'Nouveau code (6 caractères min.)', autocapitalize: 'characters' });
     const io = h('textarea', { placeholder: 'Coller ici une configuration exportée…' });
     return h('div', { class: 'grid', style: 'max-width:900px' },
       h('div', { class: 'panel links grid' }, h('h3', null, 'Liens de l’émission'), link('Public (téléphones)', b + L), link('Écran projeté', b + L + '#screen'), link('Régie (cet écran)', b + L + '#admin'),
         !LOCAL ? link('Répétition hors ligne (même appareil)', b + '?local#admin') : null),
       h('div', { class: 'panel grid' }, h('h3', null, 'QR code'), h('label', { class: 'f' }, 'Adresse encodée dans le QR code', vurl), h('div', { class: 'row' }, h('button', { class: 'btn sm gold', onclick: () => act(() => B.update({ vote_url: vurl.value.trim() || null }), 'QR code mis à jour') }, 'Enregistrer'), h('span', { class: 'help' }, 'Vide = adresse du site.'))),
+      h('div', { class: 'panel grid' }, h('h3', null, 'Conducteur imprimable'), h('p', { class: 'help', style: 'margin:0' }, 'Une feuille avec toutes les étapes, les sons et les répliques, pour l’équipe et la répétition.'), h('a', { class: 'btn sm gold', href: b + L + '#conducteur', target: '_blank', rel: 'noopener' }, 'Ouvrir le conducteur à imprimer')),
       h('div', { class: 'panel grid' }, h('h3', null, 'Automatismes'), tgl('autoSound', 'Le conducteur lance les sons automatiquement'), tgl('autoClose', 'Fermer le vote automatiquement à la fin du chrono')),
       h('div', { class: 'panel grid' }, h('h3', null, 'Sauvegarde de la préparation'), h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => { io.value = JSON.stringify({ cfg, sounds: AE.cfg }, null, 1); io.select(); } }, 'Exporter dans la zone'),
         h('button', { class: 'btn sm gold', onclick: () => { try { const d = JSON.parse(io.value); if (d.cfg) { cfg = Object.assign(clone(DEF_CFG), d.cfg); saveCfg(); } if (d.sounds) { AE.cfg = d.sounds; AE.save(); } toast('Configuration importée'); } catch (e) { toast('Texte invalide', true); } } }, 'Importer depuis la zone')), io,
         h('p', { class: 'help' }, 'Copie ce texte pour transférer la préparation (manches, réglages) sur un autre appareil. Les fichiers audio ne sont pas inclus.')),
       !LOCAL ? h('div', { class: 'panel grid' }, h('h3', null, 'Sécurité'), h('div', { class: 'row' }, h('div', { class: 'grow' }, newPin), h('button', { class: 'btn sm', onclick: async () => { const v = newPin.value.trim().toUpperCase(); if (v.length < 6) return toast('6 caractères minimum', true); const r = await act(() => B.setPin(v)); if (r) { B.pin = v; store.set('ts_pin', v); newPin.value = ''; toast('Code changé : ' + v); } } }, 'Changer le code admin')),
         h('button', { class: 'btn sm ghost', onclick: () => { store.set('ts_pin', ''); location.reload(); } }, 'Se déconnecter de la régie')) : null,
+      h('p', { class: 'help' }, 'Version ' + VERSION + '. Raccourcis : Espace / flèche droite / PageDown = SUIVANT, flèche gauche / PageUp = retour, Échap = couper les sons. Une télécommande de présentation fonctionne aussi.'),
       h('div', { class: 'panel grid' }, h('h3', null, 'Zone sensible'), h('p', { class: 'help' }, 'Efface les votes, les scores et revient à l’écran d’accueil. À faire avant le vrai show, après les répétitions.'), resetB));
   }
 
@@ -823,10 +947,25 @@ function Admin() {
   else lockScreen();
 }
 
+// ================= PRINTABLE CUE SHEET =================
+function CueSheet() {
+  const root = $('#v-cuesheet');
+  const cfg = Object.assign(clone(DEF_CFG), store.get('ts_cfg', {}));
+  if (!Array.isArray(cfg.rounds) || cfg.rounds.length < 10) cfg.rounds = (cfg.rounds || []).concat(DEF_ROUNDS.slice((cfg.rounds || []).length));
+  const st = buildSteps(cfg);
+  const scn = { welcome: 'Accueil + QR', intro: 'Intro animée', title: 'Logo', contestants: 'Candidats', rules: 'Règles', round: 'Manche', vote: 'Vote', results: 'Résultats', box: 'Boîte', reveal: 'Verdict', scores: 'Scores', stats: 'Stats public', winner: 'Gagnant', end: 'Fin', slide: 'Diapo', call: 'Choix candidat' };
+  const act = { open: 'Ouvre le vote', close: 'Ferme le vote', results: 'Résultats public', reveal: 'Révélation', call: 'Saisir la réponse du candidat' };
+  root.append(h('div', { class: 'cs-head' }, h('div', null, h('h1', null, 'The Thinkers Show — conducteur'), h('p', null, `${cfg.total} manches · vote ${cfg.voteSec ? cfg.voteSec + ' s' : 'sans chrono'} · ${st.length} étapes`)), h('button', { class: 'no-print', onclick: () => window.print() }, 'Imprimer / PDF')),
+    h('table', null, h('thead', null, h('tr', null, ['#', 'Étape', 'Ce qui se passe', 'Écran', 'Son', 'Action régie'].map(x => h('th', null, x)))),
+      h('tbody', null, st.map((x, i) => h('tr', { class: x.tieOnly ? 'tie' : '' }, h('td', null, i + 1), h('td', null, h('b', null, x.title), x.tieOnly ? h('div', null, '(seulement si égalité)') : null), h('td', null, x.note || ''), h('td', null, scn[x.scene] || (x.action === 'results' ? 'Résultats' : x.action === 'reveal' ? 'Verdict' : x.action === 'open' ? 'Vote' : '—')), h('td', null, x.sound ? (SLOT[x.sound] ? SLOT[x.sound].name : x.sound) : '—'), h('td', null, act[x.action] || (x.stop ? 'Couper la musique' : '')))))),
+    h('p', { class: 'cs-foot' }, 'Régie : SUIVANT = espace ou télécommande. Panneaux APPLAUSE! / LAUGH! dans l’onglet Régie. En cas de souci réseau : passer au vote à main levée et continuer le conducteur.'));
+}
+
 // ---------- boot ----------
 (async () => {
+  if (VIEW === 'cuesheet') { CueSheet(); return; }
   try { await B.init(); } catch (e) { console.error(e); B.setConn(false); }
-  if (VIEW === 'admin') Admin(); else if (VIEW === 'screen') Screen(); else Phone();
+  if (VIEW === 'admin') Admin(); else if (VIEW === 'screen') Screen(); else if (VIEW === 'cuesheet') CueSheet(); else Phone();
 })();
 window.addEventListener('hashchange', () => location.reload());
 })();

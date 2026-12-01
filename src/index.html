@@ -28,7 +28,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 .hidden{display:none!important}
 .view{display:none}
-body[data-view=vote] #v-vote,body[data-view=screen] #v-screen,body[data-view=admin] #v-admin{display:block}
+body[data-view=vote] #v-vote,body[data-view=screen] #v-screen,body[data-view=admin] #v-admin,body[data-view=cuesheet] #v-cuesheet{display:block}
 .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:99;max-width:92vw;font-weight:600}
 .toast.err{border-color:var(--lie)}
 .logo{font-family:var(--disp);letter-spacing:.02em;line-height:.95;text-transform:uppercase}
@@ -281,6 +281,42 @@ input[type=range]{width:100%;accent-color:var(--gold);min-height:32px}
 .slide-scene ul{list-style:none;margin:0;padding:0;display:grid;gap:2.4vmin}
 .slide-scene li{font-size:5vmin;font-weight:600;padding-left:5vmin;position:relative;animation:fadeup .7s both}
 .slide-scene li::before{content:'';position:absolute;left:0;top:1.6vmin;width:2.4vmin;height:2.4vmin;border-radius:50%;background:var(--gold)}
+.streak{margin-left:8px;background:var(--gold);color:#0d0a24;font-weight:800;font-size:12px;border-radius:99px;padding:2px 8px}
+.react-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:4px}
+.react{font-size:30px;min-height:58px;border-radius:16px;border:1px solid var(--line);background:var(--bg2);transition:transform .15s,opacity .3s}
+.react:active{transform:scale(.9)}.react.sent{opacity:.35}
+.pcard .fact{color:var(--gold)!important;font-size:2.6vmin!important}
+.call-scene{display:flex;align-items:center;justify-content:center;gap:6vmin}
+.call-scene .port svg{width:40vmin;height:40vmin}
+.call-scene .who{font-family:var(--disp);font-size:12vmin;line-height:1}
+.call-ans{font-family:var(--disp);font-size:16vmin;line-height:1;text-transform:uppercase;animation:pop .6s cubic-bezier(.2,1.6,.3,1) both}
+.call-wait{font-family:var(--disp);font-size:9vmin;color:var(--dim);text-transform:uppercase}
+.qr-big{display:flex;align-items:center;gap:6vmin}
+.qr-big .qrw{background:#fff;padding:3vmin;border-radius:3vmin;width:64vmin}
+.qr-big .qrw svg{width:100%;height:auto;display:block}
+.qr-big h2{font-family:var(--disp);font-size:12vmin;margin:0;text-transform:uppercase}
+.qr-big p{font-size:4vmin;font-weight:800;margin:1vmin 0}
+.credits{margin-top:3vmin;font-size:3vmin;color:var(--gold);font-weight:700}
+.pts{font-family:var(--disp);font-size:6vmin;margin-top:2vmin;text-transform:uppercase}
+.cue-ov{position:absolute;left:50%;top:50%;z-index:9;transform:translate(-50%,-50%);font-family:var(--disp);font-size:18vmin;color:#0d0a24;background:var(--gold);padding:2vmin 7vmin;border-radius:3vmin;box-shadow:0 0 0 1.2vmin #0d0a24,0 0 0 2vmin var(--gold),0 0 12vmin #ffc531aa;white-space:nowrap}
+.cue-ov.go{animation:cue 3.4s ease both}
+@keyframes cue{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}8%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}12%{transform:translate(-50%,-50%) scale(1)}25%,45%,65%{opacity:1}35%,55%{opacity:.55}88%{opacity:1}100%{opacity:0}}
+.rx-layer{position:absolute;inset:0;pointer-events:none;z-index:8;overflow:hidden}
+.rx{position:absolute;bottom:-8vmin;font-size:7vmin;animation:rise linear forwards}
+@keyframes rise{0%{transform:translateY(0) scale(.8);opacity:0}10%{opacity:1}100%{transform:translateY(-105vh) scale(1.3);opacity:0}}
+.ring.hurry{animation:hurry .5s ease-in-out infinite alternate}
+@keyframes hurry{to{transform:scale(1.07)}}
+.step .tie{color:var(--gold);font-weight:700}
+#v-cuesheet{background:#fff;color:#111;min-height:100%;padding:24px;font:13px/1.4 var(--text)}
+#v-cuesheet .cs-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+#v-cuesheet h1{font-family:var(--disp);font-size:28px;margin:0;text-transform:uppercase}
+#v-cuesheet button{background:#111;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:700}
+#v-cuesheet table{width:100%;border-collapse:collapse;margin-top:12px}
+#v-cuesheet th,#v-cuesheet td{border:1px solid #ccc;padding:6px 8px;text-align:left;vertical-align:top}
+#v-cuesheet th{background:#f1eefc}
+#v-cuesheet tr.tie td{background:#fff7d6}
+#v-cuesheet .cs-foot{color:#555;margin-top:10px}
+@media print{.no-print{display:none}#v-cuesheet{padding:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -289,6 +325,7 @@ input[type=range]{width:100%;accent-color:var(--gold);min-height:32px}
 <div id="v-vote" class="view"></div>
 <div id="v-screen" class="view"></div>
 <div id="v-admin" class="view"></div>
+<div id="v-cuesheet" class="view"></div>
 <script>/*__SUPABASE__*/</script>
 <script>/*__QR__*/</script>
 <script>/*__DSP__*/</script>
