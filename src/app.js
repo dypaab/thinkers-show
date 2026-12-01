@@ -277,6 +277,26 @@ function Screen() {
   }
   function winnerOf(s) { const a = s.scores.plato || 0, b = s.scores.einstein || 0; return a === b ? null : a > b ? 'plato' : 'einstein'; }
 
+  function donut(pc) {
+    const C = 2 * Math.PI * 40, el = h('div', { class: 'donut', html: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="#ff3d6a55" stroke-width="14"/><circle class="arc" cx="50" cy="50" r="40" fill="none" stroke="var(--truth)" stroke-width="14" stroke-dasharray="${C}" stroke-dashoffset="${C}" transform="rotate(-90 50 50)"/></svg>` }, h('span', null, pc + '%'));
+    setTimeout(() => { const a = el.querySelector('.arc'); if (a) a.style.strokeDashoffset = String(C * (1 - pc / 100)); }, 80);
+    return el;
+  }
+  function statsChart(H) {
+    H = H.map(x => ({ total: +x.total || 0, right: +x.right || 0, round: +x.round || 0 }));
+    const W = 1000, Ht = 380, top = 40, base = 320, max = Math.max(1, ...H.map(x => x.total)), gw = W / H.length, bw = Math.min(70, gw * 0.3);
+    let g = `<line x1="0" y1="${base}" x2="${W}" y2="${base}" stroke="#ffffff33" stroke-width="2"/>`;
+    H.forEach((x, i) => {
+      const cx = gw * i + gw / 2, ht = (base - top) * x.total / max, hr = (base - top) * x.right / max, d = (0.15 + i * 0.12).toFixed(2);
+      g += `<rect class="cb" style="animation-delay:${d}s" x="${cx - bw - 4}" y="${base - ht}" width="${bw}" height="${ht}" rx="8" fill="#ffc531"/>`;
+      g += `<rect class="cb" style="animation-delay:${(+d + 0.2).toFixed(2)}s" x="${cx + 4}" y="${base - hr}" width="${bw}" height="${hr}" rx="8" fill="#2fe089"/>`;
+      g += `<text x="${cx - bw / 2 - 4}" y="${base - ht - 10}" text-anchor="middle" font-size="30" font-weight="800" fill="#f6f2ff">${x.total}</text>`;
+      g += `<text x="${cx + bw / 2 + 4}" y="${base - hr - 10}" text-anchor="middle" font-size="30" font-weight="800" fill="#2fe089">${x.right}</text>`;
+      g += `<text x="${cx}" y="${base + 44}" text-anchor="middle" font-size="30" font-weight="800" fill="#a9a0d6">R${+x.round || i + 1}</text>`;
+    });
+    return h('div', { class: 'chart' }, h('div', { html: `<svg viewBox="0 0 ${W} ${Ht}" font-family="Outfit,system-ui,sans-serif">${g}</svg>` }),
+      h('div', { class: 'legend' }, h('span', null, h('i', { style: 'background:#ffc531' }), 'Votes'), h('span', null, h('i', { style: 'background:#2fe089' }), 'Right answers')));
+  }
   const scenes = {
     welcome: s => h('div', { class: 'welcome' }, h('div', null, LOGO(), h('div', { class: 'big-logo' }, h('div', { class: 'duo', style: 'text-align:left' }, h('span', { class: 'p-c' }, 'Plato'), h('span', { class: 'vs' }, ' vs '), h('span', { class: 'e-c' }, 'Einstein'))), h('div', { class: 'slogan' }, 'Two geniuses. One stage. Zero common sense.')), qrBlock(s)),
     title: s => h('div', { class: 'big-logo' }, LOGO(), h('div', { class: 'duo' }, h('span', { class: 'p-c' }, 'Plato'), h('span', { class: 'vs' }, ' vs '), h('span', { class: 'e-c' }, 'Einstein')), h('div', { class: 'slogan' }, 'Two geniuses. One stage. Zero common sense.')),
@@ -312,11 +332,31 @@ function Screen() {
     },
     box: s => h('div', { class: 'round-scene' }, h('div', null, h('div', { class: 'rn' }, h('small', null, 'Moment of truth'), "What's in the box?")), h('div', { class: 'boxart shake', html: ART.box })),
     reveal: s => {
-      const c = (s.results && s.results.counts) || {}, tot = (s.results && s.results.total) || 0, right = tot && s.answer ? Math.round(100 * (c[s.answer] || 0) / tot) : null;
+      const hi = (s.extra.history || []).find(x => x.poll === s.poll_id);
+      const c = (s.results && s.results.counts) || {}, tot = hi ? hi.total : ((s.results && s.results.total) || 0), right = hi ? hi.right : (c[s.answer] || 0);
       const col = s.answer === 'TRUTH' ? 'var(--truth)' : s.answer === 'LIE' ? 'var(--lie)' : 'var(--gold)';
+      const pc = tot ? Math.round(100 * right / tot) : 0;
       return h('div', { class: 'reveal-scene' }, h('div', { class: 'ans', style: 'color:' + col }, s.answer === 'TRUTH' ? 'Truth!' : s.answer === 'LIE' ? 'Lie!' : (s.answer || '?')),
         s.object_name ? h('div', { class: 'obj' }, 'It was: ', h('span', null, s.object_name)) : null,
-        right != null ? h('div', { class: 'aud' }, right + '% of the audience got it right') : null);
+        tot ? h('div', { class: 'aud-row' }, donut(pc), h('div', { class: 'aud-txt' }, h('b', null, right + ' / ' + tot), h('span', null, tot === 1 ? 'voter got it right' : 'voters got it right'))) : null);
+    },
+    intro: s => {
+      const word = 'THINKERS SHOW'.split('').map((ch, i) => h('span', { class: 'ch', style: `animation-delay:${0.5 + i * 0.09}s` }, ch === ' ' ? '\u00a0' : ch));
+      return h('div', { class: 'intro' }, h('div', { class: 'flash' }), h('div', { class: 'l1' }, 'THE'), h('div', { class: 'word' }, word),
+        h('div', { class: 'duo' }, h('span', { class: 'left p-c' }, 'Plato'), h('span', { class: 'vsi vs' }, ' vs '), h('span', { class: 'right e-c' }, 'Einstein')),
+        h('div', { class: 'slogan' }, 'Two geniuses. One stage. Zero common sense.'));
+    },
+    stats: s => {
+      const H = (s.extra.history || []).slice().sort((a, b) => a.round - b.round);
+      const T = H.reduce((a, x) => a + x.total, 0), R = H.reduce((a, x) => a + x.right, 0);
+      const kpi = (n, l, c) => h('div', { class: 'kpi' }, h('b', { style: c ? 'color:' + c : '' }, n), h('span', null, l));
+      return h('div', { class: 'stats-scene' }, h('h2', null, 'The audience in numbers'),
+        h('div', { class: 'kpis' }, kpi(T, 'votes'), kpi(R, 'right answers', 'var(--truth)'), kpi(T ? Math.round(100 * R / T) + '%' : '–', 'accuracy', 'var(--gold)')),
+        H.length ? statsChart(H) : h('p', { class: 'slogan' }, 'No votes recorded yet.'));
+    },
+    slide: s => {
+      const d = s.extra.slide || { title: '', lines: [] };
+      return h('div', { class: 'slide-scene' }, h('h2', null, d.title || ''), h('ul', null, (d.lines || []).map((l, i) => h('li', { style: `animation-delay:${0.25 + i * 0.35}s` }, l))));
     },
     scores: s => {
       const w = winnerOf(s);
@@ -340,7 +380,7 @@ function Screen() {
     conf.classList.toggle('hidden', !(sc === 'winner' && winnerOf(s)));
     if (key === lastKey) return; lastKey = key;
     refs = {};
-    const showTop = !['welcome', 'title', 'blank', 'end', 'winner'].includes(sc);
+    const showTop = !['welcome', 'title', 'intro', 'blank', 'end', 'winner', 'slide'].includes(sc);
     top.replaceChildren(...(showTop ? [LOGO(), s.round ? h('div', { class: 's-round' }, `ROUND ${s.round} / ${s.total_rounds}`) : h('span'), mini(s)] : []));
     const node = scenes[sc](s);
     if (sc !== lastScene) node.classList.add('enter');
@@ -373,7 +413,7 @@ const SLOTS = [
   { id: 'plato', name: 'Entrée de Platon', music: 1 }, { id: 'einstein', name: "Entrée d'Einstein", music: 1 },
   { id: 'round', name: 'Début de manche' }, { id: 'suspense', name: 'Suspense (vote)', music: 1, loop: 1, vol: 0.6 },
   { id: 'timeup', name: 'Fin du temps', vol: 0.7 }, { id: 'whoosh', name: 'Transition' },
-  { id: 'drumroll', name: 'Roulement de tambour' }, { id: 'truth', name: 'Vérité ! (ding)' }, { id: 'lie', name: 'Mensonge ! (trombone)' },
+  { id: 'drumroll', name: 'Roulement de tambour' }, { id: 'chest', name: 'Ouverture du coffre' }, { id: 'truth', name: 'Vérité ! (ding)' }, { id: 'lie', name: 'Mensonge ! (trombone)' },
   { id: 'applause', name: 'Applaudissements' }, { id: 'laugh', name: 'Rires du public' }, { id: 'ooh', name: '« Ooooh » du public' },
   { id: 'winner', name: 'Victoire', music: 1 }, { id: 'outro', name: 'Générique de fin', music: 1 },
   ...[1, 2, 3, 4, 5, 6].map(n => ({ id: 'custom' + n, name: 'Perso ' + n, custom: 1 }))
@@ -466,28 +506,37 @@ const DEF_ROUNDS = [
   { teller: 'einstein', object: 'Bluetooth speaker', answer: 'LIE', notes: 'Exemple.' },
   ...[7, 8, 9, 10].map(n => ({ teller: n % 2 ? 'plato' : 'einstein', object: '', answer: n % 2 ? 'TRUTH' : 'LIE', notes: '' }))
 ];
-const DEF_CFG = { total: 6, voteSec: 20, autoSound: true, autoClose: true, rounds: DEF_ROUNDS };
+const DEF_CFG = { v: 2, total: 6, voteSec: 0, autoSound: true, autoClose: true, rounds: DEF_ROUNDS, slides: [] };
+const VOTE_DUR = [0, 30, 45, 60, 90, 120, 180, 20, 15, 10];
+const durOpts = () => VOTE_DUR.map(v => h('option', { value: v }, v ? (v >= 60 ? (v / 60) + ' min' + (v % 60 ? ' ' + v % 60 + ' s' : '') : v + ' s') : 'Sans chrono (tu fermes)'));
+const SLIDE_POS = n => [['start', 'Après l’entrée des candidats'], ['rules', 'Après les règles'], ...Array.from({ length: n }, (_, i) => ['r' + (i + 1), 'Après la manche ' + (i + 1)]), ['end', 'Avant le classement final']];
 
 function buildSteps(cfg) {
   const st = [], add = o => st.push(o);
   add({ title: 'Avant le show', note: 'Musique d’ambiance. L’écran affiche le QR code : le public se connecte.', scene: 'welcome', sound: 'bed', highlight: null, patch: { round: 0, caption: null } });
-  add({ title: 'Générique d’ouverture', note: 'Lumières ! Le présentateur entre pendant le générique.', scene: 'title', sound: 'intro' });
+  add({ title: 'Générique d’ouverture', note: 'Animation du titre + générique. Le présentateur entre à la fin.', scene: 'intro', sound: 'intro' });
   add({ title: 'Accueil du présentateur', note: '« Good evening and welcome to THE THINKERS SHOW! »', scene: 'title', sound: 'applause' });
   add({ title: 'Entrée de Platon', note: 'Platon entre côté gauche et salue le public.', scene: 'contestants', highlight: 'plato', sound: 'plato' });
   add({ title: 'Entrée d’Einstein', note: 'Einstein entre côté droit.', scene: 'contestants', highlight: 'einstein', sound: 'einstein' });
   add({ title: 'Face à face', note: 'Les deux candidats se toisent. Petite pique entre eux.', scene: 'contestants', highlight: null, sound: 'ooh' });
+  const slides = pos => (cfg.slides || []).filter(d => d.pos === pos && (d.title || d.text)).forEach(d => add({ title: 'Diapo · ' + (d.title || 'sans titre'), note: 'Diapo affichée à l’écran. ' + (d.text || '').split('\n').filter(Boolean).length + ' ligne(s).', scene: 'slide', slide: { title: d.title || '', lines: (d.text || '').split('\n').map(x => x.trim()).filter(Boolean) }, sound: d.sound || null, stop: !!d.sound }));
+  slides('start');
   add({ title: 'Les règles', note: 'Le présentateur explique les règles (30 s max). Le QR code reste affiché.', scene: 'rules', sound: 'bed' });
   cfg.rounds.slice(0, cfg.total).forEach((r, i) => {
+    if (i === 0) slides('rules');
     const n = i + 1, t = r.teller === 'einstein' ? 'einstein' : 'plato', g = other(t), obj = r.object || '(objet non défini)', truth = r.answer === 'TRUTH';
     add({ round: n, title: `M${n} · Annonce`, note: `${P[t].fr} ouvre la boîte. Objet secret : ${obj} — il va ${truth ? 'dire la VÉRITÉ' : 'MENTIR'}.`, scene: 'round', sound: 'round', stop: true, patch: { round: n, teller: t, total_rounds: cfg.total, caption: null } });
     add({ round: n, title: `M${n} · Description`, note: `${P[t].fr} décrit l’objet. ${P[g].fr} pose 2 questions max, puis annonce TRUTH ou LIE.` + (r.notes ? ' Idée : ' + r.notes : ''), scene: 'round', stop: true });
-    add({ round: n, title: `M${n} · Vote du public`, note: `Le vote s’ouvre (${cfg.voteSec ? cfg.voteSec + ' s' : 'sans limite'}). Il se ferme tout seul à la fin du chrono.`, action: 'open', question: `${P[t].name}: TRUTH or LIE?`, sound: 'suspense' });
+    add({ round: n, title: `M${n} · Vote du public`, note: cfg.voteSec ? `Le vote s’ouvre (${cfg.voteSec} s) et se ferme tout seul à la fin du chrono.` : 'Le vote s’ouvre SANS chrono. Appuie sur SUIVANT quand tu veux le fermer.', action: 'open', question: `${P[t].name}: TRUTH or LIE?`, sound: 'suspense' });
     add({ round: n, title: `M${n} · Fin du vote`, note: 'Le vote est fermé.', action: 'close', sound: 'timeup', stop: true });
     add({ round: n, title: `M${n} · Avis du public`, note: 'Les résultats du public s’affichent.', action: 'results', sound: 'whoosh' });
-    add({ round: n, title: `M${n} · On ouvre la boîte`, note: `Roulement de tambour… ${P[t].fr} sort l’objet de la boîte.`, scene: 'box', sound: 'drumroll', stop: true });
+    add({ round: n, title: `M${n} · On ouvre la boîte`, note: `Suspense… ${P[t].fr} ouvre la boîte et sort l’objet sur le « ta-da ».`, scene: 'box', sound: 'chest', stop: true });
     add({ round: n, title: `M${n} · Verdict`, note: `C’était ${truth ? 'la VÉRITÉ' : 'un MENSONGE'} : ${obj}.`, action: 'reveal', answer: truth ? 'TRUTH' : 'LIE', object: r.object || null, sound: truth ? 'truth' : 'lie' });
     add({ round: n, title: `M${n} · Points`, note: `${P[g].fr} a deviné juste → +1 ${P[g].fr}. Sinon → +1 ${P[t].fr}.`, scene: 'scores', sound: 'applause', scoring: { teller: t, guesser: g } });
+    slides('r' + n);
   });
+  slides('end');
+  add({ title: 'Le public en chiffres', note: 'Graphique : votants et bonnes réponses du public, manche par manche.', scene: 'stats', sound: 'whoosh', stop: true });
   add({ title: 'Classement final', note: 'Le présentateur fait monter le suspense.', scene: 'scores', sound: 'drumroll', stop: true, patch: { caption: null } });
   add({ title: 'Le gagnant', note: 'Annonce du vainqueur, applaudissements.', scene: 'winner', sound: 'winner' });
   add({ title: 'Fin de l’émission', note: '« Thank you and good night! » Générique de fin.', scene: 'end', sound: 'outro' });
@@ -497,6 +546,8 @@ function buildSteps(cfg) {
 function Admin() {
   const root = $('#v-admin');
   let cfg = Object.assign(clone(DEF_CFG), store.get('ts_cfg', {}));
+  if ((cfg.v || 1) < 2) { cfg.voteSec = 0; cfg.v = 2; store.set('ts_cfg', cfg); }
+  if (!Array.isArray(cfg.slides)) cfg.slides = [];
   if (!Array.isArray(cfg.rounds) || cfg.rounds.length < 10) cfg.rounds = (cfg.rounds || []).concat(DEF_ROUNDS.slice((cfg.rounds || []).length));
   let steps = buildSteps(cfg), cur = Math.min(store.get('ts_cur', -1), steps.length - 1), tab = 'desk', S = null, tallyData = null, closing = 0;
   const saveCfg = () => { store.set('ts_cfg', cfg); steps = buildSteps(cfg); if (cur >= steps.length) cur = steps.length - 1; };
@@ -535,10 +586,10 @@ function Admin() {
     top.append(LOGO(), netPill, sndBtn, testBtn, h('span', { class: 'pill' }, 'Vol.', master), stopBtn);
     const updSnd = () => { sndBtn.textContent = AE.ready ? (AE.loading ? 'Sons : chargement…' : 'Son actif') : 'Activer le son'; sndBtn.className = 'btn sm ' + (AE.ready ? 'green' : 'gold'); };
     AE.on(updSnd); updSnd();
-    const TABS = [['desk', 'Régie'], ['sounds', 'Sons'], ['rounds', 'Manches'], ['settings', 'Réglages']];
+    const TABS = [['desk', 'Régie'], ['sounds', 'Sons'], ['rounds', 'Manches'], ['slides', 'Diapos'], ['settings', 'Réglages']];
     const drawTabs = () => tabs.replaceChildren(...TABS.map(([k, l]) => h('button', { class: 'tab' + (tab === k ? ' on' : ''), onclick: () => { tab = k; drawTabs(); draw(); } }, l)));
     drawTabs();
-    function draw() { content.replaceChildren(({ desk: Desk, sounds: Sounds, rounds: Rounds, settings: Settings })[tab]()); }
+    function draw() { content.replaceChildren(({ desk: Desk, sounds: Sounds, rounds: Rounds, slides: Slides, settings: Settings })[tab]()); }
     draw();
     // audio + wake overlay
     const ov = h('div', { class: 'ov' }, h('div', { class: 'card' }, LOGO(), h('p', null, 'Touche pour démarrer la régie : le son s’active et l’écran de l’iPad reste allumé.'), h('button', { class: 'btn gold', style: 'width:100%;min-height:60px;font-size:20px', onclick: () => { AE.unlock().then(() => AE.play('whoosh')); wake(); ov.remove(); } }, 'Démarrer la régie'),
@@ -552,6 +603,16 @@ function Admin() {
   async function act(fn, okMsg) { try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { toast(errMsg(e), true); if (String(e.message).includes('bad_pin')) { store.set('ts_pin', ''); } } }
   const withExtra = patch => Object.assign({}, patch, { extra: Object.assign({}, (S && S.extra) || {}, patch.extra || {}) });
 
+  function revealPatch(answer, object) {
+    const s = S || {}, ex = Object.assign({}, s.extra || {});
+    const res = (s.results && s.results.counts) ? s.results : (tallyData && tallyData.poll === s.poll_id ? tallyData : null);
+    if (s.poll_id && res) {
+      const hist = (ex.history || []).filter(x => x.poll !== s.poll_id);
+      hist.push({ poll: s.poll_id, round: s.round || hist.length + 1, total: res.total || 0, right: (res.counts || {})[answer] || 0, answer });
+      ex.history = hist.slice(-12);
+    }
+    return { scene: 'reveal', answer, object_name: object || null, extra: ex };
+  }
   async function runStep(i) {
     const st = steps[i]; if (!st) return;
     cur = i; store.set('ts_cur', i); if (deskUpd) deskUpd();
@@ -560,10 +621,11 @@ function Admin() {
       if (st.action === 'open') await B.openVote(st.question, ['TRUTH', 'LIE'], cfg.voteSec || 0);
       else if (st.action === 'close') await B.closeVote();
       else if (st.action === 'results') await B.showResults();
-      else if (st.action === 'reveal') await B.update({ scene: 'reveal', answer: st.answer, object_name: st.object });
+      else if (st.action === 'reveal') await B.update(revealPatch(st.answer, st.object));
       if (st.scene || st.patch || 'highlight' in st) {
         const p = Object.assign({}, st.scene ? { scene: st.scene } : {}, st.patch || {});
         if ('highlight' in st) p.extra = { highlight: st.highlight };
+        if (st.slide) p.extra = Object.assign(p.extra || {}, { slide: st.slide });
         await B.update(withExtra(p));
       }
     });
@@ -599,19 +661,19 @@ function Admin() {
     const col1 = h('div', { class: 'panel' }, h('h3', null, 'Conducteur'), curBox, h('div', { class: 'navrow' }, prevB, nextB), nextInfo, list);
 
     // live controls
-    const sceneBtns = [['welcome', 'Accueil + QR'], ['title', 'Logo'], ['contestants', 'Candidats'], ['rules', 'Règles'], ['round', 'Manche'], ['vote', 'Vote'], ['results', 'Résultats'], ['box', 'Boîte'], ['reveal', 'Révélation'], ['scores', 'Scores'], ['winner', 'Gagnant'], ['end', 'Fin'], ['blank', 'Écran noir']]
+    const sceneBtns = [['welcome', 'Accueil + QR'], ['intro', 'Intro animée'], ['title', 'Logo'], ['contestants', 'Candidats'], ['rules', 'Règles'], ['round', 'Manche'], ['vote', 'Vote'], ['results', 'Résultats'], ['box', 'Boîte'], ['reveal', 'Révélation'], ['scores', 'Scores'], ['stats', 'Stats public'], ['winner', 'Gagnant'], ['end', 'Fin'], ['blank', 'Écran noir']]
       .map(([k, l]) => h('button', { class: 'btn sm', 'data-k': k, onclick: () => act(() => B.update({ scene: k })) }, l));
     const hlBtns = [['plato', 'Focus Platon', 'orange'], ['einstein', 'Focus Einstein', 'blue'], [null, 'Les deux', '']].map(([k, l, c]) => h('button', { class: 'btn sm ' + c, onclick: () => act(() => B.update(withExtra({ scene: 'contestants', extra: { highlight: k } }))) }, l));
     const q = h('input', { type: 'text', value: 'TRUTH or LIE?', 'aria-label': 'Question du vote' });
-    const secs = h('select', { 'aria-label': 'Durée' }, [10, 15, 20, 30, 45, 60, 0].map(v => h('option', { value: v }, v ? v + ' s' : 'Sans chrono')));
+    const secs = h('select', { 'aria-label': 'Durée' }, durOpts());
     secs.value = String(cfg.voteSec);
     const openB = h('button', { class: 'btn green', onclick: () => { if (cfg.autoSound !== false) AE.play('suspense'); act(() => B.openVote(q.value.trim() || 'TRUTH or LIE?', ['TRUTH', 'LIE'], +secs.value)); } }, 'Ouvrir le vote');
     const closeB = h('button', { class: 'btn red', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.4); AE.play('timeup'); } act(() => B.closeVote()); } }, 'Fermer');
     const resB = h('button', { class: 'btn', onclick: () => act(() => B.showResults()) }, 'Montrer résultats');
     const vStatus = h('div', { class: 'row', style: 'margin-top:8px' }), tallyBox = h('div', { class: 'tally' });
     const objIn = h('input', { type: 'text', placeholder: 'Nom de l’objet révélé (ex. : VR headset)', 'aria-label': 'Objet révélé' });
-    const revT = h('button', { class: 'btn green', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play('truth'); } act(() => B.update({ scene: 'reveal', answer: 'TRUTH', object_name: objIn.value.trim() || null })); } }, 'C’était VRAI');
-    const revL = h('button', { class: 'btn red', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play('lie'); } act(() => B.update({ scene: 'reveal', answer: 'LIE', object_name: objIn.value.trim() || null })); } }, 'C’était FAUX');
+    const revT = h('button', { class: 'btn green', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play('truth'); } act(() => B.update(revealPatch('TRUTH', objIn.value.trim()))); } }, 'C’était VRAI');
+    const revL = h('button', { class: 'btn red', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play('lie'); } act(() => B.update(revealPatch('LIE', objIn.value.trim()))); } }, 'C’était FAUX');
     const scoreN = { plato: h('div', { class: 'n p-c' }), einstein: h('div', { class: 'n e-c' }) };
     const addScore = (p, d) => act(() => { const sc = Object.assign({ plato: 0, einstein: 0 }, (S && S.scores) || {}); sc[p] = Math.max(0, (sc[p] || 0) + d); return B.update({ scores: sc }); });
     const sb = p => h('div', { class: 'sb' }, h('div', { style: 'font-weight:800' }, P[p].fr), scoreN[p], h('div', { class: 'g2' }, h('button', { class: 'btn sm', onclick: () => addScore(p, -1) }, '−1'), h('button', { class: 'btn sm gold', onclick: () => addScore(p, 1) }, '+1')));
@@ -693,7 +755,7 @@ function Admin() {
   // ---------- Manches tab ----------
   function Rounds() {
     const total = h('select', { onchange: e => { cfg.total = +e.target.value; saveCfg(); content(); } }, [3, 4, 5, 6, 7, 8, 9, 10].map(n => h('option', { value: n }, n + ' manches')));
-    const vs = h('select', { onchange: e => { cfg.voteSec = +e.target.value; saveCfg(); } }, [10, 15, 20, 30, 45, 60, 0].map(v => h('option', { value: v }, v ? v + ' s' : 'Sans chrono')));
+    const vs = h('select', { onchange: e => { cfg.voteSec = +e.target.value; saveCfg(); } }, durOpts());
     const box = h('div', { class: 'rtable' });
     const content = () => {
       total.value = String(cfg.total); vs.value = String(cfg.voteSec);
@@ -711,6 +773,26 @@ function Admin() {
     return h('div', { class: 'panel' }, h('h3', null, 'Préparation des manches (secret — visible seulement en régie)'),
       h('div', { class: 'g2', style: 'max-width:520px;margin-bottom:12px' }, h('label', { class: 'f' }, 'Nombre de manches', total), h('label', { class: 'f' }, 'Durée du vote', vs)), box,
       h('p', { class: 'help' }, 'Ces réglages construisent le conducteur (onglet Régie) et sont enregistrés sur cet appareil. Le nom de l’objet s’affiche à l’écran au moment du verdict.'));
+  }
+
+  // ---------- Diapos tab ----------
+  function Slides() {
+    const box = h('div', { class: 'grid' });
+    const draw = () => box.replaceChildren(...cfg.slides.map((d, i) => {
+      const upd = (k, v) => { d[k] = v; saveCfg(); };
+      const pos = h('select', { onchange: e => upd('pos', e.target.value), 'aria-label': 'Position' }, SLIDE_POS(cfg.total).map(([k, l]) => h('option', { value: k }, l)));
+      const snd = h('select', { onchange: e => upd('sound', e.target.value || null), 'aria-label': 'Son' }, h('option', { value: '' }, 'Pas de son'), SLOTS.map(x => h('option', { value: x.id }, AE.c(x.id).name)));
+      pos.value = d.pos || 'start'; snd.value = d.sound || '';
+      return h('div', { class: 'rrow', style: 'grid-template-columns:44px minmax(0,1fr)' }, h('div', { class: 'n' }, i + 1),
+        h('div', { class: 'grid' }, h('input', { type: 'text', value: d.title || '', placeholder: 'Titre (en anglais)', onchange: e => upd('title', e.target.value.trim()) }),
+          h('textarea', { placeholder: 'Une idée par ligne (en anglais)', style: 'font-family:var(--text);font-size:16px;min-height:100px', onchange: e => upd('text', e.target.value) }, d.text || ''),
+          h('div', { class: 'g2' }, h('label', { class: 'f' }, 'Place dans le show', pos), h('label', { class: 'f' }, 'Son à l’affichage', snd)),
+          h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => { if (i) { cfg.slides.splice(i - 1, 0, cfg.slides.splice(i, 1)[0]); saveCfg(); draw(); } } }, '↑'), h('button', { class: 'btn sm', onclick: () => { if (i < cfg.slides.length - 1) { cfg.slides.splice(i + 1, 0, cfg.slides.splice(i, 1)[0]); saveCfg(); draw(); } } }, '↓'),
+            h('button', { class: 'btn sm', onclick: () => act(() => B.update(withExtra({ scene: 'slide', extra: { slide: { title: d.title || '', lines: (d.text || '').split('\n').map(x => x.trim()).filter(Boolean) } } })), 'Affichée à l’écran') }, 'Afficher maintenant'),
+            h('button', { class: 'btn sm ghost', onclick: () => { cfg.slides.splice(i, 1); saveCfg(); draw(); } }, 'Supprimer'))));
+    }), h('button', { class: 'btn gold', onclick: () => { cfg.slides.push({ title: '', text: '', pos: 'start', sound: 'whoosh' }); saveCfg(); draw(); } }, '+ Ajouter une diapo'));
+    draw();
+    return h('div', { class: 'panel' }, h('h3', null, 'Diapos de présentation'), h('p', { class: 'help', style: 'margin:0 0 12px' }, 'Chaque diapo devient une étape du conducteur, à la place choisie : elle s’affiche sur l’écran projeté avec son son quand tu appuies sur SUIVANT. Les lignes apparaissent une par une.'), box);
   }
 
   // ---------- Réglages tab ----------

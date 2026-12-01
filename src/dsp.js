@@ -265,6 +265,23 @@ const DSP = (() => {
     return fin(reverb(b, 0.25));
   }
 
-  const RECIPES = { intro: () => fanfare('intro'), outro: () => fanfare('outro'), bed, suspense, plato, einstein, round: roundSting, whoosh, timeup: buzzer, drumroll, truth, lie, applause: () => applause(5), laugh, ooh, winner };
+  function chest() { // original "treasure box" cue: tension rise, lid creak, sparkling reveal
+    const b = mk(6.2), T = 2.4;
+    for (let v = 0; v < 4; v++) note(b, { t: 0, d: T, f: mtof(N.A3 + [0, 7, 12, 16][v]), f1: mtof(N.E4 + [0, 7, 12, 16][v]), type: 'saw', voices: 2, detune: 0.004, g: 0.07, a: 1.6, r: 0.05, lp: 2600, lp0: 500, lpT: T, vib: 0.03, vibf: 11 });
+    for (let t = 0; t < T; t += 1 / 22) snare(b, t, 0.05 + 0.3 * Math.pow(t / T, 2));
+    note(b, { t: 0.3, d: T - 0.3, f: mtof(N.E5), f1: mtof(N.E6), g: 0.05, a: 1.5, r: 0.05, vib: 0.01, vibf: 7 });
+    // lid creak
+    note(b, { t: T + 0.05, d: 0.5, f: 70, f1: 140, type: 'saw', g: 0.25, a: 0.02, r: 0.08, lp: 900, lp0: 900, lpq: 6, vib: 0.08, vibf: 23 });
+    noiseHit(b, { t: T + 0.05, d: 0.5, g: 0.12, type: 'bp', f: 700, f1: 1400, q: 5, curve: 0.5 });
+    const R = T + 0.75;
+    [N.C5, N.G5, N.C6, N.G6, N.E6 + 12].forEach((m, i) => bell(b, R + i * 0.075, m, 0.26, 1.6));
+    [N.C4, N.G4, N.D5, N.E5, N.B4 + 12].forEach(m => brass(b, R + 0.35, 2.2, m, 0.1));
+    [N.C4, N.G4, N.D5, N.E5].forEach(m => ep(b, R + 0.35, 2, m, 0.08));
+    timp(b, R + 0.35, 65, 0.6); crash(b, R + 0.35, 2.4, 0.25);
+    for (let i = 0; i < 24; i++) bell(b, R + 0.4 + rnd() * 2, N.C6 + [0, 7, 12, 16, 19][i % 5], 0.045, 0.6);
+    return fin(reverb(b, 0.35, 1.3));
+  }
+
+  const RECIPES = { intro: () => fanfare('intro'), outro: () => fanfare('outro'), bed, suspense, plato, einstein, round: roundSting, whoosh, timeup: buzzer, drumroll, truth, lie, applause: () => applause(5), laugh, ooh, winner, chest };
   return { SR, render: id => (RECIPES[id] ? RECIPES[id]() : null), has: id => !!RECIPES[id] };
 })();
