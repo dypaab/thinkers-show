@@ -1,0 +1,736 @@
+/* THE THINKERS SHOW — one page, three views:
+   (no hash) audience phone ballot · #screen projector · #admin control desk.
+   Add ?local to the URL for an offline rehearsal mode (all views in one browser). */
+(() => {
+'use strict';
+const CFG = { url: 'https://hfkumaijxicabmqyizzl.supabase.co', key: 'sb_publishable_g9G1_pJoRnRUerfBYI0Y3A_x_Jp6fA6' };
+const LOCAL = new URLSearchParams(location.search).has('local');
+const VIEW = ({ admin: 'admin', screen: 'screen', regie: 'admin', ecran: 'screen' })[location.hash.replace('#', '')] || 'vote';
+document.body.dataset.view = VIEW;
+
+// ---------- helpers ----------
+const $ = (s, r = document) => r.querySelector(s);
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  if (props) for (const k in props) {
+    const v = props[k]; if (v == null || v === false) continue;
+    if (k === 'class') e.className = v; else if (k === 'style') e.style.cssText = v;
+    else if (k === 'html') e.innerHTML = v; // trusted static markup only
+    else if (k === 'value') e.value = v; else if (k === 'checked') e.checked = !!v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
+};
+const uuid = () => (crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+const clone = o => JSON.parse(JSON.stringify(o));
+let toastT;
+function toast(msg, err) {
+  let t = $('.toast'); if (!t) { t = h('div', { class: 'toast' }); document.body.append(t); }
+  t.textContent = msg; t.classList.toggle('err', !!err); t.classList.remove('hidden');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), err ? 4500 : 2200);
+}
+function errMsg(e) {
+  const m = String((e && e.message) || e || '');
+  if (m.includes('bad_pin')) return 'Code admin refusé.';
+  if (/fetch|network|Failed|timeout/i.test(m)) return 'Pas de connexion au serveur. Réessaie.';
+  return 'Erreur : ' + m.slice(0, 120);
+}
+function fullscreen() { const d = document.documentElement; try { (d.requestFullscreen || d.webkitRequestFullscreen || (() => { })).call(d); } catch (e) { } }
+let wakeLock = null;
+async function wake() { try { if ('wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); } } catch (e) { } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && wakeLock) wake(); });
+
+const P = {
+  plato: { name: 'PLATO', fr: 'Platon', era: 'Ancient Greece · c. 428 BC', role: 'Philosopher', cls: 'plato', glow: '#ff8a3d' },
+  einstein: { name: 'EINSTEIN', fr: 'Einstein', era: 'Germany · 1879 – 1955', role: 'Physicist', cls: 'einstein', glow: '#39c6ff' }
+};
+const other = p => p === 'plato' ? 'einstein' : 'plato';
+const optCls = (o, i) => (o === 'TRUTH' || o === 'LIE') ? o : 'o' + (i === 1 ? 2 : i);
+const optColor = (o, i) => o === 'TRUTH' ? 'var(--truth)' : o === 'LIE' ? 'var(--lie)' : ['var(--plato)', 'var(--gold)', 'var(--einstein)', '#b18cff'][i % 4];
+
+const ART = {
+  box: `<svg viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="bf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a4cff"/><stop offset="1" stop-color="#2a1a8a"/></linearGradient><linearGradient id="bs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a24b8"/><stop offset="1" stop-color="#1b105e"/></linearGradient></defs><ellipse cx="110" cy="202" rx="92" ry="10" fill="#000" opacity=".35"/><polygon points="28,82 142,82 142,196 28,196" fill="url(#bf)"/><polygon points="142,82 192,60 192,172 142,196" fill="url(#bs)"/><polygon points="28,82 78,60 192,60 142,82" fill="#8a70ff"/><rect x="78" y="82" width="15" height="114" fill="#ffc531"/><polygon points="160,74 171,69 171,182 160,187" fill="#d9a21f"/><polygon points="78,82 93,82 143,60 128,60" fill="#ffd866"/><polygon points="52,71 166,71 172,68 58,68" fill="#ffd866"/><ellipse cx="96" cy="62" rx="18" ry="9" fill="#ffc531" transform="rotate(-18 96 62)"/><ellipse cx="124" cy="62" rx="18" ry="9" fill="#ffc531" transform="rotate(18 124 62)"/><circle cx="110" cy="66" r="7" fill="#e0a400"/><text x="100" y="178" font-family="Anton,Impact,sans-serif" font-size="78" fill="#fff" opacity=".92">?</text><text x="34" y="132" font-family="Anton,Impact,sans-serif" font-size="34" fill="#fff" opacity=".35">?</text></svg>`,
+  plato: `<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="80" cy="80" r="77" fill="#2b1a10" stroke="#ff8a3d" stroke-width="5"/><path d="M18 152 Q80 98 142 152Z" fill="#f4efe6"/><path d="M44 140 Q80 110 118 136" stroke="#ff8a3d" stroke-width="9" fill="none"/><rect x="70" y="96" width="20" height="18" fill="#e3ad84"/><ellipse cx="80" cy="72" rx="26" ry="30" fill="#f0c49a"/><path d="M54 68 Q55 40 80 40 Q105 40 106 68 Q98 52 80 52 Q62 52 54 68Z" fill="#ebe7df"/><path d="M55 76 Q56 120 80 124 Q104 120 105 76 Q97 98 80 98 Q63 98 55 76Z" fill="#ebe7df"/><path d="M67 89 Q80 82 93 89 Q80 94 67 89Z" fill="#d6d1c7"/><circle cx="70" cy="71" r="3.2" fill="#2b1a10"/><circle cx="90" cy="71" r="3.2" fill="#2b1a10"/><path d="M63 63 Q70 59 76 63 M84 63 Q90 59 97 63" stroke="#cfc9bd" stroke-width="3" fill="none" stroke-linecap="round"/><g fill="#6bbf59"><ellipse rx="7" ry="3.2" transform="translate(52 60) rotate(-70)"/><ellipse rx="7" ry="3.2" transform="translate(55 50) rotate(-50)"/><ellipse rx="7" ry="3.2" transform="translate(61 42) rotate(-35)"/><ellipse rx="7" ry="3.2" transform="translate(70 37) rotate(-15)"/><ellipse rx="7" ry="3.2" transform="translate(108 60) rotate(70)"/><ellipse rx="7" ry="3.2" transform="translate(105 50) rotate(50)"/><ellipse rx="7" ry="3.2" transform="translate(99 42) rotate(35)"/><ellipse rx="7" ry="3.2" transform="translate(90 37) rotate(15)"/></g><circle cx="80" cy="36" r="3.5" fill="#ffc531"/></svg>`,
+  einstein: `<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="80" cy="80" r="77" fill="#0e2233" stroke="#39c6ff" stroke-width="5"/><path d="M18 152 Q80 100 142 152Z" fill="#5a6072"/><path d="M68 112 L80 138 L92 112Z" fill="#fff"/><path d="M74 118 L80 130 L86 118Z" fill="#b8323f"/><rect x="70" y="96" width="20" height="18" fill="#e3ad84"/><path d="M46 74 L34 64 L46 62 L36 46 L52 50 L50 32 L64 42 L68 24 L80 38 L90 22 L96 40 L110 28 L110 46 L126 42 L116 58 L130 62 L114 72 Q110 50 80 48 Q52 50 46 74Z" fill="#f4f4f4"/><ellipse cx="80" cy="74" rx="26" ry="29" fill="#f0c49a"/><path d="M56 62 Q62 46 80 46 Q98 46 104 62 Q94 54 80 54 Q66 54 56 62Z" fill="#f4f4f4"/><path d="M60 91 Q80 80 100 91 Q93 100 80 95 Q67 100 60 91Z" fill="#eeeeee"/><circle cx="70" cy="72" r="3.2" fill="#0e2233"/><circle cx="90" cy="72" r="3.2" fill="#0e2233"/><path d="M61 64 Q69 58 77 64 M83 64 Q91 58 99 64" stroke="#e6e6e6" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M76 104 Q80 108 84 104" stroke="#8a4a3a" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+};
+const LOGO = () => h('div', { class: 'logo' }, h('span', { class: 'the' }, 'THE'), 'THINKERS SHOW');
+
+// ---------- backends ----------
+const DEFAULT_STATE = () => ({ id: 1, seq: 0, scene: 'welcome', round: 0, total_rounds: 6, teller: null, poll_id: null, poll_question: null, poll_options: ['TRUTH', 'LIE'], poll_open: false, timer_end: null, timer_seconds: null, results: null, results_visible: false, answer: null, object_name: null, scores: { plato: 0, einstein: 0 }, caption: null, vote_url: null, extra: {}, updated_at: new Date().toISOString() });
+
+class Base {
+  constructor() { this.state = null; this.ls = []; this.cs = []; this.offset = 0; this.online = null; this.pin = ''; }
+  onState(f) { this.ls.push(f); if (this.state) f(this.state); }
+  onConn(f) { this.cs.push(f); f(!!this.online); }
+  setConn(v) { if (v !== this.online) { this.online = v; this.cs.forEach(f => f(v)); } }
+  apply(s) {
+    if (!s || s.id !== 1) return;
+    if (this.state && s.seq < this.state.seq) return;
+    if (!Array.isArray(s.poll_options)) s.poll_options = ['TRUTH', 'LIE'];
+    s.scores = s.scores || { plato: 0, einstein: 0 }; s.extra = s.extra || {};
+    this.state = s; this.ls.forEach(f => { try { f(s); } catch (e) { console.error(e); } });
+  }
+  now() { return Date.now() + this.offset; }
+}
+
+class Supa extends Base {
+  async init() {
+    this.sb = supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+    this.syncClock();
+    await this.refresh();
+    this.sb.channel('show-state')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'show_state' }, p => { if (p.new) this.apply(p.new); })
+      .subscribe(st => { if (st === 'SUBSCRIBED') this.refresh(); });
+    setInterval(() => this.refresh(), VIEW === 'vote' ? 4000 : 2500);
+    setInterval(() => this.syncClock(), 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.refresh(); });
+    window.addEventListener('online', () => this.refresh());
+  }
+  async refresh() {
+    try {
+      const { data, error } = await this.sb.from('show_state').select('*').eq('id', 1).maybeSingle();
+      if (error) throw error; this.apply(data); this.setConn(true);
+    } catch (e) { this.setConn(false); }
+  }
+  async syncClock() {
+    try { const t0 = Date.now(); const { data, error } = await this.sb.rpc('server_now'); const t1 = Date.now(); if (!error && data) this.offset = Date.parse(data) - (t0 + t1) / 2; } catch (e) { }
+  }
+  async call(n, a) { const { data, error } = await this.sb.rpc(n, a); if (error) throw new Error(error.message || 'error'); return data; }
+  async adm(n, a = {}) { const r = await this.call(n, Object.assign({ p_pin: this.pin }, a)); if (r && r.id === 1) this.apply(r); return r; }
+  castVote(poll, voter, choice) { return this.call('cast_vote', { p_poll: poll, p_voter: voter, p_choice: choice }); }
+  voteCount(poll) { return this.call('vote_count', { p_poll: poll }); }
+  check(pin) { return this.call('admin_check', { p_pin: pin }); }
+  update(patch) { return this.adm('admin_update', { p_patch: patch }); }
+  openVote(q, o, sec) { return this.adm('admin_open_vote', { p_question: q, p_options: o, p_seconds: sec || 0 }); }
+  closeVote() { return this.adm('admin_close_vote'); }
+  tally() { return this.adm('admin_tally'); }
+  showResults() { return this.adm('admin_show_results'); }
+  reset() { return this.adm('admin_reset'); }
+  setPin(n) { return this.adm('admin_set_pin', { p_new: n }); }
+}
+
+class Local extends Base { // rehearsal mode: shared through localStorage + BroadcastChannel (same browser)
+  async init() {
+    this.bc = ('BroadcastChannel' in window) ? new BroadcastChannel('thinkers-local') : null;
+    if (this.bc) this.bc.onmessage = e => this.apply(e.data);
+    window.addEventListener('storage', e => { if (e.key === 'ts_local_state') this.apply(this.load()); });
+    this.apply(this.load()); this.setConn(true);
+    setInterval(() => this.apply(this.load()), 1000);
+  }
+  load() { return store.get('ts_local_state', null) || DEFAULT_STATE(); }
+  votes() { return store.get('ts_local_votes', {}); }
+  save(s) { s.id = 1; s.seq = (this.load().seq || 0) + 1; s.updated_at = new Date().toISOString(); store.set('ts_local_state', s); if (this.bc) this.bc.postMessage(s); this.apply(clone(s)); return s; }
+  tallyOf(poll) { const v = this.votes()[poll] || {}; const counts = {}; let total = 0; for (const k in v) { counts[v[k]] = (counts[v[k]] || 0) + 1; total++; } return { counts, total }; }
+  async castVote(poll, voter, choice) {
+    const s = this.load();
+    if (!s.poll_id || s.poll_id !== poll || !s.poll_open) return 'closed';
+    if (s.timer_end && Date.now() > Date.parse(s.timer_end) + 1500) return 'closed';
+    if (!s.poll_options.includes(choice)) return 'invalid';
+    const v = this.votes(); (v[poll] = v[poll] || {})[voter] = choice; store.set('ts_local_votes', v); return 'ok';
+  }
+  async voteCount(poll) { return this.tallyOf(poll).total; }
+  async check(pin) { return !!pin; }
+  async update(p) { p = Object.assign({}, p); delete p.poll_id; delete p.seq; delete p.id; return this.save(Object.assign(this.load(), p)); }
+  async openVote(q, o, sec) {
+    const s = this.load();
+    Object.assign(s, { scene: 'vote', poll_id: uuid(), poll_question: q || 'TRUTH or LIE?', poll_options: o || ['TRUTH', 'LIE'], poll_open: true, timer_seconds: sec > 0 ? sec : null, timer_end: sec > 0 ? new Date(Date.now() + sec * 1000).toISOString() : null, results: null, results_visible: false, answer: null, object_name: null });
+    return this.save(s);
+  }
+  async closeVote() { const s = this.load(); s.poll_open = false; if (s.timer_end && Date.parse(s.timer_end) > Date.now()) s.timer_end = new Date().toISOString(); return this.save(s); }
+  async tally() { return this.tallyOf(this.load().poll_id); }
+  async showResults() { const s = this.load(); s.poll_open = false; if (s.timer_end && Date.parse(s.timer_end) > Date.now()) s.timer_end = new Date().toISOString(); s.results = s.poll_id ? this.tallyOf(s.poll_id) : null; s.results_visible = true; s.scene = 'results'; return this.save(s); }
+  async reset() { store.set('ts_local_votes', {}); const keep = this.load().vote_url; return this.save(Object.assign(DEFAULT_STATE(), { vote_url: keep })); }
+  async setPin() { return true; }
+}
+
+const B = LOCAL ? new Local() : new Supa();
+const baseUrl = () => location.origin + location.pathname;
+const voteUrl = s => (s && s.vote_url) || (baseUrl() + (LOCAL ? '?local' : ''));
+function qrSvg(text) { try { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return ''; } }
+function prettyUrl(u) { return u.replace(/^https?:\/\//, '').replace(/\/$/, ''); }
+
+// ================= AUDIENCE PHONE =================
+function Phone() {
+  const root = $('#v-vote');
+  // rehearsal mode: one voter per browser tab, so several tabs can vote
+  const vs = LOCAL ? { get(k, d) { try { const v = sessionStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } } : store;
+  let voter = vs.get('ts_voter', null); if (!voter) { voter = uuid(); vs.set('ts_voter', voter); }
+  const my = vs.get('ts_myvotes', {}), rec = vs.get('ts_record', {});
+  let S = null, sending = false, status = '', lastKey = '', refs = {};
+  const net = h('div', { class: 'ph-net' });
+  const main = h('div', { class: 'ph-main' });
+  root.append(h('div', { class: 'ph-head' }, LOGO(), net), main, h('div', { class: 'ph-foot' }, 'PLATO vs EINSTEIN · English class live show'));
+  B.onConn(v => net.replaceChildren(h('span', { class: 'dot' + (v ? '' : ' off') }), v ? 'Live' : 'Reconnecting…'));
+
+  function scoreLine() {
+    const ks = Object.keys(rec); if (!ks.length) return null;
+    const ok = ks.filter(k => rec[k]).length;
+    return h('div', { class: 'ph-score' }, h('span', null, 'Your guesses'), h('b', null, ok + ' / ' + ks.length));
+  }
+  function resultBars(s) {
+    const c = (s.results && s.results.counts) || {}, tot = (s.results && s.results.total) || 0;
+    return h('div', { class: 'bars' }, s.poll_options.map((o, i) => { const n = c[o] || 0, pc = tot ? Math.round(100 * n / tot) : 0; return h('div', { class: 'bar' }, h('i', { style: `width:${pc}%;background:${optColor(o, i)}` }), h('span', null, o), h('span', null, pc + '%')); }));
+  }
+  function mode(s) {
+    if (!s) return 'loading';
+    if (s.scene === 'winner') return 'winner';
+    if (s.scene === 'end') return 'end';
+    if (s.poll_id && s.answer && s.scene === 'reveal') return 'verdict';
+    if (s.poll_id && s.poll_open) return 'voting';
+    if (s.poll_id && s.results_visible && s.results && ['results', 'box', 'reveal', 'vote'].includes(s.scene)) return 'results';
+    if (s.poll_id && !s.poll_open && ['vote', 'box'].includes(s.scene)) return 'closed';
+    return 'waiting';
+  }
+  function render(s, force) {
+    S = s;
+    if (s && s.extra && s.extra.session && vs.get('ts_session', null) !== s.extra.session) { // show was reset: forget old guesses
+      for (const k in my) delete my[k]; for (const k in rec) delete rec[k];
+      vs.set('ts_myvotes', my); vs.set('ts_record', rec); vs.set('ts_session', s.extra.session);
+    }
+    const m = mode(s);
+    if (m === 'verdict' && my[s.poll_id] && !(s.poll_id in rec)) { rec[s.poll_id] = my[s.poll_id] === s.answer; vs.set('ts_record', rec); }
+    const key = [m, s && s.poll_id, s && s.answer, s && s.results_visible, s && my[s.poll_id], status, sending, s && s.scene, s && JSON.stringify(s.scores), s && s.poll_question, s && s.extra && s.extra.session].join('|');
+    if (key === lastKey && !force) return; lastKey = key; refs = {};
+    let card;
+    if (m === 'loading') card = h('div', { class: 'card' }, h('p', { class: 'ph-title' }, 'Connecting…'), h('p', { class: 'ph-sub' }, 'Make sure you are connected to the internet.'));
+    else if (m === 'voting') {
+      const mine = my[s.poll_id];
+      refs.bar = h('i', { style: 'width:100%' }); refs.secs = h('span');
+      card = h('div', { class: 'card' },
+        h('p', { class: 'ph-title' }, s.poll_question || 'TRUTH or LIE?'),
+        h('p', { class: 'ph-sub' }, mine ? 'You can change your vote until time is up.' : 'Tap your answer!'),
+        h('div', { class: 'ph-opts' }, s.poll_options.map((o, i) => h('button', { class: 'opt ' + optCls(o, i) + (mine === o ? ' sel' : mine ? ' dim' : ''), onclick: () => vote(o) }, o, mine === o ? h('span', { class: 'tick' }, '✓') : null))),
+        s.timer_end ? h('div', { class: 'tbar' }, refs.bar) : null,
+        h('div', { class: 'ph-status' }, status || (s.timer_end ? refs.secs : '')));
+    } else if (m === 'closed') {
+      card = h('div', { class: 'card' }, h('p', { class: 'ph-title' }, 'Voting closed'), h('p', { class: 'ph-sub' }, my[s.poll_id] ? 'Your vote: ' + my[s.poll_id] + '. Eyes on the screen!' : 'Eyes on the screen!'));
+    } else if (m === 'results') {
+      card = h('div', { class: 'card' }, h('p', { class: 'ph-title' }, 'The audience says…'), resultBars(s), my[s.poll_id] ? h('p', { class: 'ph-sub' }, 'Your vote: ' + my[s.poll_id]) : null);
+    } else if (m === 'verdict') {
+      const mine = my[s.poll_id], ok = mine && mine === s.answer;
+      card = h('div', { class: 'card', style: 'text-align:center' },
+        h('div', { class: 'verdict', style: 'color:' + (s.answer === 'TRUTH' ? 'var(--truth)' : 'var(--lie)') }, s.answer === 'TRUTH' ? 'Truth!' : s.answer === 'LIE' ? 'Lie!' : s.answer),
+        s.object_name ? h('p', { class: 'ph-sub' }, 'It was: ', h('b', null, s.object_name)) : null,
+        h('p', { class: 'ph-title', style: 'font-size:28px;margin-top:10px' }, mine ? (ok ? 'You got it right!' : 'You got fooled!') : 'You did not vote this time.'));
+      if (mine) try { navigator.vibrate && navigator.vibrate(ok ? [40, 60, 40] : 200); } catch (e) { }
+    } else if (m === 'winner') {
+      const sc = s.scores, w = sc.plato === sc.einstein ? null : (sc.plato > sc.einstein ? 'plato' : 'einstein');
+      card = h('div', { class: 'card', style: 'text-align:center' }, h('p', { class: 'ph-sub' }, 'And the winner is…'), h('div', { class: 'verdict', style: 'color:' + (w ? P[w].glow : 'var(--gold)') }, w ? P[w].name : "It's a tie!"), h('p', { class: 'ph-sub' }, `PLATO ${sc.plato} – ${sc.einstein} EINSTEIN`));
+    } else if (m === 'end') {
+      card = h('div', { class: 'card', style: 'text-align:center' }, h('p', { class: 'ph-title' }, 'Thanks for playing!'), h('p', { class: 'ph-sub' }, 'You can close this page.'));
+    } else {
+      card = h('div', { class: 'card', style: 'text-align:center' }, h('div', { class: 'wait-anim', html: ART.box }), h('p', { class: 'ph-title' }, "You're in!"), h('p', { class: 'ph-sub' }, 'Keep this page open. The next vote will appear here automatically.'));
+    }
+    main.replaceChildren(card, scoreLine() || '');
+    tick();
+  }
+  async function vote(choice) {
+    const s = S; if (sending || !s || !s.poll_open) return;
+    const pid = s.poll_id, prev = my[pid];
+    if (prev === choice) return;
+    my[pid] = choice; sending = true; status = 'Sending…'; render(S, true);
+    try {
+      const r = await B.castVote(pid, voter, choice);
+      if (r === 'ok') { status = 'Vote saved!'; vs.set('ts_myvotes', my); try { navigator.vibrate && navigator.vibrate(30); } catch (e) { } }
+      else { if (prev) my[pid] = prev; else delete my[pid]; status = r === 'closed' ? 'Too late, voting is closed.' : 'Something went wrong. Try again.'; }
+    } catch (e) { if (prev) my[pid] = prev; else delete my[pid]; status = 'Network problem. Tap again.'; }
+    sending = false; render(S, true);
+    setTimeout(() => { if (!sending && status) { status = ''; render(S, true); } }, 3500);
+  }
+  function tick() {
+    if (!S || !refs.bar || !S.timer_end) return;
+    const rem = Math.max(0, Date.parse(S.timer_end) - B.now()), tot = (S.timer_seconds || 20) * 1000;
+    refs.bar.style.width = (100 * rem / tot) + '%';
+    if (refs.secs) refs.secs.textContent = Math.ceil(rem / 1000) + ' s left';
+  }
+  setInterval(tick, 250);
+  B.onState(s => render(s));
+  render(null);
+}
+
+// ================= PROJECTOR SCREEN =================
+function Screen() {
+  const root = $('#v-screen');
+  const top = h('div', { class: 's-top' }), body = h('div', { class: 's-body' }), ticker = h('div', { class: 's-ticker hidden' }), net = h('div', { class: 's-net' }), conf = h('div', { class: 'confetti hidden' });
+  const stage = h('div', { class: 'stage' }, h('div', { class: 'beams', html: '<i></i><i></i><i></i>' }), top, body, ticker, conf, net);
+  const ov = h('div', { class: 'start-ov' }, LOGO(), h('button', { onclick: () => { ov.remove(); fullscreen(); wake(); } }, 'Start the show — full screen'),
+    h('p', null, 'This screen follows the control desk automatically. Keys: F = full screen, H = hide the mouse.'));
+  root.append(stage, ov);
+  document.addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') fullscreen(); if (e.key === 'h' || e.key === 'H') root.classList.toggle('nocursor'); });
+  B.onConn(v => net.replaceChildren(h('span', { class: 'dot' + (v ? '' : ' off') }), v ? 'Live' : 'Reconnecting…'));
+  let S = null, lastScene = '', refs = {}, lastKey = '';
+
+  for (let i = 0; i < 70; i++) conf.append(h('i', { style: `left:${Math.random() * 100}%;background:${['#ffc531', '#ff8a3d', '#39c6ff', '#2fe089', '#ff3d6a', '#fff'][i % 6]};animation-duration:${3 + Math.random() * 4}s;animation-delay:${-Math.random() * 6}s;transform:rotate(${Math.random() * 360}deg)` }));
+
+  const mini = s => h('div', { class: 'mini' }, h('span', { class: 'p-c' }, 'PLATO'), h('span', { class: 'n' }, s.scores.plato || 0), h('small', null, 'vs'), h('span', { class: 'n' }, s.scores.einstein || 0), h('span', { class: 'e-c' }, 'EINSTEIN'));
+  const portrait = p => h('div', { html: ART[p] });
+  function qrBlock(s, corner) {
+    const u = voteUrl(s);
+    if (corner) return h('div', { class: 'qr-corner' }, h('div', { html: qrSvg(u) }), 'Scan to vote');
+    return h('div', { class: 'qr-panel' }, h('h3', null, 'Scan to play'), h('div', { class: 'qr', html: qrSvg(u) }), h('p', null, prettyUrl(u)));
+  }
+  function winnerOf(s) { const a = s.scores.plato || 0, b = s.scores.einstein || 0; return a === b ? null : a > b ? 'plato' : 'einstein'; }
+
+  const scenes = {
+    welcome: s => h('div', { class: 'welcome' }, h('div', null, LOGO(), h('div', { class: 'big-logo' }, h('div', { class: 'duo', style: 'text-align:left' }, h('span', { class: 'p-c' }, 'Plato'), h('span', { class: 'vs' }, ' vs '), h('span', { class: 'e-c' }, 'Einstein'))), h('div', { class: 'slogan' }, 'Two geniuses. One stage. Zero common sense.')), qrBlock(s)),
+    title: s => h('div', { class: 'big-logo' }, LOGO(), h('div', { class: 'duo' }, h('span', { class: 'p-c' }, 'Plato'), h('span', { class: 'vs' }, ' vs '), h('span', { class: 'e-c' }, 'Einstein')), h('div', { class: 'slogan' }, 'Two geniuses. One stage. Zero common sense.')),
+    contestants: s => {
+      const hl = s.extra.highlight;
+      const card = p => h('div', { class: `pcard ${p}` + (hl ? (hl === p ? ' on' : ' off') : ''), style: `--glow:${P[p].glow}` }, portrait(p), h('h2', { class: p === 'plato' ? 'p-c' : 'e-c' }, P[p].name), h('p', null, P[p].role), h('p', null, P[p].era));
+      return h('div', { class: 'duel' }, card('plato'), h('div', { class: 'vs-big' }, 'VS'), card('einstein'));
+    },
+    rules: s => h('div', { class: 'rules' }, h('h2', null, 'How to play'), h('ol', null,
+      [['1', 'One player opens a mystery box.'], ['2', 'He describes the object. Truth… or lie?'], ['3', 'The other player asks 2 questions, then says TRUTH or LIE.'], ['4', 'You vote too! Scan the QR code.']].map(([n, t]) => h('li', null, h('b', null, n), t)))),
+    round: s => {
+      const t = s.teller, g = t ? other(t) : null;
+      return h('div', { class: 'round-scene' }, h('div', null, h('div', { class: 'rn' }, h('small', null, 'Round'), `${s.round || 1} / ${s.total_rounds || 6}`),
+        t ? h('div', { class: 'who' }, h('span', { class: t === 'plato' ? 'p-c' : 'e-c' }, P[t].name), ' opens the box') : null,
+        g ? h('div', { class: 'who2' }, P[g].name + ' must guess: truth or lie?') : null),
+        h('div', { class: 'boxart', html: ART.box }));
+    },
+    vote: s => {
+      refs.num = h('span', null, s.timer_end ? '' : '∞'); refs.cnt = h('small', null, '0 votes');
+      refs.arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      ['cx', 'cy'].forEach(a => refs.arc.setAttribute(a, '50')); refs.arc.setAttribute('r', '45'); refs.arc.setAttribute('fill', 'none'); refs.arc.setAttribute('stroke', 'var(--gold)'); refs.arc.setAttribute('stroke-width', '8'); refs.arc.setAttribute('stroke-linecap', 'round'); refs.arc.setAttribute('stroke-dasharray', '282.7');
+      const ring = h('div', { class: 'ring', html: '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="#ffffff22" stroke-width="8"/></svg>' });
+      ring.firstChild.append(refs.arc); ring.append(h('div', { class: 'num' }, refs.num, refs.cnt));
+      return h('div', { class: 'vote-scene' }, h('div', null, h('h2', null, s.poll_question || 'TRUTH or LIE?'),
+        h('div', { class: 'vtiles' }, s.poll_options.map((o, i) => h('div', { class: 'vtile ' + optCls(o, i) }, o))),
+        !s.poll_open && s.poll_id ? h('div', { class: 'closed-tag' }, 'Voting closed') : null), ring);
+    },
+    results: s => {
+      const c = (s.results && s.results.counts) || {}, tot = (s.results && s.results.total) || 0;
+      let best = null, bn = -1, tie = false; s.poll_options.forEach(o => { const n = c[o] || 0; if (n > bn) { best = o; bn = n; tie = false; } else if (n === bn) tie = true; });
+      const bars = s.poll_options.map((o, i) => { const n = c[o] || 0, pc = tot ? Math.round(100 * n / tot) : 0; const fill = h('i', { style: `width:0%;background:${optColor(o, i)}` }); setTimeout(() => fill.style.width = pc + '%', 60); return h('div', { class: 'bar' }, fill, h('span', null, o), h('span', null, pc + '%  ·  ' + n)); });
+      return h('div', { class: 'res-scene' }, h('h2', null, 'The audience says…'), bars, h('div', { class: 'say' }, tot ? (tie ? `${tot} votes. The audience is divided!` : `${tot} votes. Majority: ${best}`) : 'No votes this time.'));
+    },
+    box: s => h('div', { class: 'round-scene' }, h('div', null, h('div', { class: 'rn' }, h('small', null, 'Moment of truth'), "What's in the box?")), h('div', { class: 'boxart shake', html: ART.box })),
+    reveal: s => {
+      const c = (s.results && s.results.counts) || {}, tot = (s.results && s.results.total) || 0, right = tot && s.answer ? Math.round(100 * (c[s.answer] || 0) / tot) : null;
+      const col = s.answer === 'TRUTH' ? 'var(--truth)' : s.answer === 'LIE' ? 'var(--lie)' : 'var(--gold)';
+      return h('div', { class: 'reveal-scene' }, h('div', { class: 'ans', style: 'color:' + col }, s.answer === 'TRUTH' ? 'Truth!' : s.answer === 'LIE' ? 'Lie!' : (s.answer || '?')),
+        s.object_name ? h('div', { class: 'obj' }, 'It was: ', h('span', null, s.object_name)) : null,
+        right != null ? h('div', { class: 'aud' }, right + '% of the audience got it right') : null);
+    },
+    scores: s => {
+      const w = winnerOf(s);
+      const col = p => h('div', { class: 'scol' + (w === p ? ' lead' : '') }, h('div', { class: 'crown' }, w === p ? 'IN THE LEAD' : ''), h('h2', { class: p === 'plato' ? 'p-c' : 'e-c' }, P[p].name), h('div', { class: 'n' }, s.scores[p] || 0));
+      return h('div', { class: 'scores-scene' }, col('plato'), col('einstein'));
+    },
+    winner: s => {
+      const w = winnerOf(s);
+      return h('div', { class: 'winner-scene' }, h('div', { class: 'pre' }, w ? 'And the winner is…' : 'Final score'), w ? h('div', { class: 'port', html: ART[w] }) : null, h('div', { class: 'name', style: 'color:' + (w ? P[w].glow : 'var(--gold)') }, w ? P[w].name : "It's a tie!"), h('div', { class: 'slogan' }, `PLATO ${s.scores.plato || 0} – ${s.scores.einstein || 0} EINSTEIN`));
+    },
+    end: s => h('div', { class: 'big-logo' }, h('div', { class: 'duo' }, 'Thank you!'), LOGO(), h('div', { class: 'slogan' }, 'Two geniuses. One stage. Zero common sense.')),
+    blank: s => h('div')
+  };
+
+  function render(s) {
+    S = s;
+    const sc = scenes[s.scene] ? s.scene : 'welcome';
+    const key = JSON.stringify([sc, s.round, s.teller, s.poll_id, s.poll_open, s.poll_question, s.poll_options, s.results_visible, s.results, s.answer, s.object_name, s.scores, s.extra, s.total_rounds, s.vote_url, s.timer_end]);
+    stage.classList.toggle('blank', sc === 'blank');
+    ticker.textContent = s.caption || ''; ticker.classList.toggle('hidden', !s.caption);
+    conf.classList.toggle('hidden', !(sc === 'winner' && winnerOf(s)));
+    if (key === lastKey) return; lastKey = key;
+    refs = {};
+    const showTop = !['welcome', 'title', 'blank', 'end', 'winner'].includes(sc);
+    top.replaceChildren(...(showTop ? [LOGO(), s.round ? h('div', { class: 's-round' }, `ROUND ${s.round} / ${s.total_rounds}`) : h('span'), mini(s)] : []));
+    const node = scenes[sc](s);
+    if (sc !== lastScene) node.classList.add('enter');
+    body.replaceChildren(node);
+    const withQr = sc === 'vote' || sc === 'rules'; body.classList.toggle('with-qr', withQr);
+    if (withQr) body.append(qrBlock(s, true));
+    lastScene = sc; tick(); pollCount();
+  }
+  function tick() {
+    if (!S || !refs.arc) return;
+    if (!S.timer_end) { refs.arc.setAttribute('stroke-dashoffset', '0'); return; }
+    const rem = Math.max(0, Date.parse(S.timer_end) - B.now()), tot = (S.timer_seconds || 20) * 1000;
+    refs.arc.setAttribute('stroke-dashoffset', String(282.7 * (1 - rem / tot)));
+    refs.arc.setAttribute('stroke', rem < 5000 ? 'var(--lie)' : 'var(--gold)');
+    refs.num.textContent = Math.ceil(rem / 1000);
+  }
+  let counting = false;
+  async function pollCount() {
+    if (counting || !S || !refs.cnt || !S.poll_id) return; counting = true;
+    try { const n = await B.voteCount(S.poll_id); if (refs.cnt) refs.cnt.textContent = n + (n === 1 ? ' vote' : ' votes'); } catch (e) { }
+    counting = false;
+  }
+  setInterval(tick, 200); setInterval(pollCount, 1500);
+  B.onState(render);
+}
+
+// ================= SOUND ENGINE (control desk) =================
+const SLOTS = [
+  { id: 'intro', name: "Générique d'ouverture", music: 1 }, { id: 'bed', name: 'Fond musical', music: 1, loop: 1, vol: 0.35 },
+  { id: 'plato', name: 'Entrée de Platon', music: 1 }, { id: 'einstein', name: "Entrée d'Einstein", music: 1 },
+  { id: 'round', name: 'Début de manche' }, { id: 'suspense', name: 'Suspense (vote)', music: 1, loop: 1, vol: 0.6 },
+  { id: 'timeup', name: 'Fin du temps', vol: 0.7 }, { id: 'whoosh', name: 'Transition' },
+  { id: 'drumroll', name: 'Roulement de tambour' }, { id: 'truth', name: 'Vérité ! (ding)' }, { id: 'lie', name: 'Mensonge ! (trombone)' },
+  { id: 'applause', name: 'Applaudissements' }, { id: 'laugh', name: 'Rires du public' }, { id: 'ooh', name: '« Ooooh » du public' },
+  { id: 'winner', name: 'Victoire', music: 1 }, { id: 'outro', name: 'Générique de fin', music: 1 },
+  ...[1, 2, 3, 4, 5, 6].map(n => ({ id: 'custom' + n, name: 'Perso ' + n, custom: 1 }))
+];
+const SLOT = Object.fromEntries(SLOTS.map(s => [s.id, s]));
+const IDB = {
+  open() { if (!this.p) this.p = new Promise((res, rej) => { const r = indexedDB.open('thinkers-show', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); return this.p; },
+  async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('files', mode); const r = fn(t.objectStore('files')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); },
+  get(k) { return this.tx('readonly', s => s.get(k)); }, put(k, v) { return this.tx('readwrite', s => s.put(v, k)); }, del(k) { return this.tx('readwrite', s => s.delete(k)); }
+};
+const AE = {
+  ctx: null, master: null, bufs: {}, src: {}, ls: [], cfg: store.get('ts_sound_cfg', {}), loading: true,
+  on(f) { this.ls.push(f); }, emit() { this.ls.forEach(f => { try { f(); } catch (e) { console.error(e); } }); },
+  c(id) { const s = SLOT[id] || {}; return Object.assign({ vol: s.vol != null ? s.vol : 0.9, loop: !!s.loop, name: s.name }, this.cfg[id] || {}); },
+  save() { store.set('ts_sound_cfg', this.cfg); },
+  setCfg(id, patch) { this.cfg[id] = Object.assign({}, this.cfg[id] || {}, patch); this.save(); this.emit(); },
+  async unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { toast('Ce navigateur ne gère pas le son.', true); return; }
+      this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = store.get('ts_master', 0.9); this.master.connect(this.ctx.destination);
+      // play one silent buffer (iOS unlock)
+      const b = this.ctx.createBuffer(1, 1, 22050), s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.ctx.destination); s.start(0);
+      this.loadAll();
+    }
+    if (this.ctx.state !== 'running') { try { await this.ctx.resume(); } catch (e) { } }
+    this.emit();
+  },
+  get ready() { return !!this.ctx && this.ctx.state === 'running'; },
+  async loadAll() { this.loading = true; this.emit(); for (const s of SLOTS) { await this.load(s.id); await new Promise(r => setTimeout(r, 15)); } this.loading = false; this.emit(); },
+  decode(bytes) { return new Promise((res, rej) => { const p = this.ctx.decodeAudioData(bytes, res, rej); if (p && p.then) p.then(res, rej); }); },
+  async load(id) {
+    if (!this.ctx) return; const c = this.c(id); let b = null;
+    if (c.file) { try { const bytes = await IDB.get(id); if (bytes) b = await this.decode(bytes.slice(0)); } catch (e) { console.warn(e); } }
+    if (!b && DSP.has(id)) { const d = DSP.render(id); b = this.ctx.createBuffer(1, d.length, DSP.SR); b.getChannelData(0).set(d); }
+    this.bufs[id] = b; this.emit();
+  },
+  playing(id) { return !!this.src[id]; },
+  play(id) {
+    if (!this.ctx) { toast('Active le son d’abord (bouton en haut).', true); return false; }
+    if (this.ctx.state !== 'running') this.ctx.resume();
+    const b = this.bufs[id]; if (!b) { if (!this.loading || SLOT[id].custom) toast('Aucun son dans « ' + this.c(id).name + ' ».', true); return false; }
+    const c = this.c(id);
+    if (SLOT[id] && SLOT[id].music) this.stopMusic(0.6, id);
+    if (this.src[id]) this.stop(id, 0.05);
+    const g = this.ctx.createGain(); g.gain.value = c.vol;
+    const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = !!c.loop; s.connect(g); g.connect(this.master); s.start();
+    const rec = { s, g }; this.src[id] = rec;
+    s.onended = () => { if (this.src[id] === rec) { delete this.src[id]; this.emit(); } };
+    this.emit(); return true;
+  },
+  stop(id, fade = 0.4) {
+    const p = this.src[id]; if (!p) return; delete this.src[id];
+    const t = this.ctx.currentTime; try { p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(p.g.gain.value, t); p.g.gain.linearRampToValueAtTime(0.0001, t + fade); p.s.stop(t + fade + 0.05); } catch (e) { }
+    this.emit();
+  },
+  toggle(id) { if (this.src[id]) this.stop(id); else this.play(id); },
+  stopMusic(fade = 0.6, except) { for (const id of Object.keys(this.src)) if (id !== except && SLOT[id] && (SLOT[id].music || this.c(id).loop)) this.stop(id, fade); },
+  stopAll(fade = 0.3) { for (const id of Object.keys(this.src)) this.stop(id, fade); },
+  setVol(id, v) { this.setCfg(id, { vol: v }); const p = this.src[id]; if (p) p.g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); },
+  setMaster(v) { store.set('ts_master', v); if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); },
+  async importFile(id, file) {
+    if (!file) return; if (file.size > 25e6) { toast('Fichier trop lourd (25 Mo max).', true); return; }
+    const bytes = await file.arrayBuffer();
+    if (this.ctx) { try { await this.decode(bytes.slice(0)); } catch (e) { toast('Format audio non reconnu (essaie MP3 ou M4A).', true); return; } }
+    await IDB.put(id, bytes); this.setCfg(id, { file: file.name }); await this.load(id); toast('Son importé : ' + file.name);
+  },
+  async resetSlot(id) { try { await IDB.del(id); } catch (e) { } const c = Object.assign({}, this.cfg[id] || {}); delete c.file; this.cfg[id] = c; this.save(); await this.load(id); }
+};
+
+// ================= CONTROL DESK =================
+const DEF_ROUNDS = [
+  { teller: 'plato', object: 'VR headset', answer: 'TRUTH', notes: 'Exemple — Platon y voit la caverne : « a helmet full of shadows ».' },
+  { teller: 'einstein', object: 'Mini drone', answer: 'LIE', notes: 'Exemple — Einstein dit que c’est « a pocket time machine ».' },
+  { teller: 'plato', object: 'Wireless earbuds', answer: 'LIE', notes: 'Exemple.' },
+  { teller: 'einstein', object: 'Smartwatch', answer: 'TRUTH', notes: 'Exemple.' },
+  { teller: 'plato', object: 'USB stick', answer: 'TRUTH', notes: 'Exemple.' },
+  { teller: 'einstein', object: 'Bluetooth speaker', answer: 'LIE', notes: 'Exemple.' },
+  ...[7, 8, 9, 10].map(n => ({ teller: n % 2 ? 'plato' : 'einstein', object: '', answer: n % 2 ? 'TRUTH' : 'LIE', notes: '' }))
+];
+const DEF_CFG = { total: 6, voteSec: 20, autoSound: true, autoClose: true, rounds: DEF_ROUNDS };
+
+function buildSteps(cfg) {
+  const st = [], add = o => st.push(o);
+  add({ title: 'Avant le show', note: 'Musique d’ambiance. L’écran affiche le QR code : le public se connecte.', scene: 'welcome', sound: 'bed', highlight: null, patch: { round: 0, caption: null } });
+  add({ title: 'Générique d’ouverture', note: 'Lumières ! Le présentateur entre pendant le générique.', scene: 'title', sound: 'intro' });
+  add({ title: 'Accueil du présentateur', note: '« Good evening and welcome to THE THINKERS SHOW! »', scene: 'title', sound: 'applause' });
+  add({ title: 'Entrée de Platon', note: 'Platon entre côté gauche et salue le public.', scene: 'contestants', highlight: 'plato', sound: 'plato' });
+  add({ title: 'Entrée d’Einstein', note: 'Einstein entre côté droit.', scene: 'contestants', highlight: 'einstein', sound: 'einstein' });
+  add({ title: 'Face à face', note: 'Les deux candidats se toisent. Petite pique entre eux.', scene: 'contestants', highlight: null, sound: 'ooh' });
+  add({ title: 'Les règles', note: 'Le présentateur explique les règles (30 s max). Le QR code reste affiché.', scene: 'rules', sound: 'bed' });
+  cfg.rounds.slice(0, cfg.total).forEach((r, i) => {
+    const n = i + 1, t = r.teller === 'einstein' ? 'einstein' : 'plato', g = other(t), obj = r.object || '(objet non défini)', truth = r.answer === 'TRUTH';
+    add({ round: n, title: `M${n} · Annonce`, note: `${P[t].fr} ouvre la boîte. Objet secret : ${obj} — il va ${truth ? 'dire la VÉRITÉ' : 'MENTIR'}.`, scene: 'round', sound: 'round', stop: true, patch: { round: n, teller: t, total_rounds: cfg.total, caption: null } });
+    add({ round: n, title: `M${n} · Description`, note: `${P[t].fr} décrit l’objet. ${P[g].fr} pose 2 questions max, puis annonce TRUTH ou LIE.` + (r.notes ? ' Idée : ' + r.notes : ''), scene: 'round', stop: true });
+    add({ round: n, title: `M${n} · Vote du public`, note: `Le vote s’ouvre (${cfg.voteSec ? cfg.voteSec + ' s' : 'sans limite'}). Il se ferme tout seul à la fin du chrono.`, action: 'open', question: `${P[t].name}: TRUTH or LIE?`, sound: 'suspense' });
+    add({ round: n, title: `M${n} · Fin du vote`, note: 'Le vote est fermé.', action: 'close', sound: 'timeup', stop: true });
+    add({ round: n, title: `M${n} · Avis du public`, note: 'Les résultats du public s’affichent.', action: 'results', sound: 'whoosh' });
+    add({ round: n, title: `M${n} · On ouvre la boîte`, note: `Roulement de tambour… ${P[t].fr} sort l’objet de la boîte.`, scene: 'box', sound: 'drumroll', stop: true });
+    add({ round: n, title: `M${n} · Verdict`, note: `C’était ${truth ? 'la VÉRITÉ' : 'un MENSONGE'} : ${obj}.`, action: 'reveal', answer: truth ? 'TRUTH' : 'LIE', object: r.object || null, sound: truth ? 'truth' : 'lie' });
+    add({ round: n, title: `M${n} · Points`, note: `${P[g].fr} a deviné juste → +1 ${P[g].fr}. Sinon → +1 ${P[t].fr}.`, scene: 'scores', sound: 'applause', scoring: { teller: t, guesser: g } });
+  });
+  add({ title: 'Classement final', note: 'Le présentateur fait monter le suspense.', scene: 'scores', sound: 'drumroll', stop: true, patch: { caption: null } });
+  add({ title: 'Le gagnant', note: 'Annonce du vainqueur, applaudissements.', scene: 'winner', sound: 'winner' });
+  add({ title: 'Fin de l’émission', note: '« Thank you and good night! » Générique de fin.', scene: 'end', sound: 'outro' });
+  return st;
+}
+
+function Admin() {
+  const root = $('#v-admin');
+  let cfg = Object.assign(clone(DEF_CFG), store.get('ts_cfg', {}));
+  if (!Array.isArray(cfg.rounds) || cfg.rounds.length < 10) cfg.rounds = (cfg.rounds || []).concat(DEF_ROUNDS.slice((cfg.rounds || []).length));
+  let steps = buildSteps(cfg), cur = Math.min(store.get('ts_cur', -1), steps.length - 1), tab = 'desk', S = null, tallyData = null, closing = 0;
+  const saveCfg = () => { store.set('ts_cfg', cfg); steps = buildSteps(cfg); if (cur >= steps.length) cur = steps.length - 1; };
+  B.pin = LOCAL ? 'local' : store.get('ts_pin', '');
+
+  // --- login ---
+  function lockScreen(msg) {
+    const inp = h('input', { type: 'password', placeholder: 'Code admin', autocomplete: 'current-password', autocapitalize: 'characters' });
+    const go = async () => {
+      const p = inp.value.trim().toUpperCase(); if (!p) return;
+      btn.disabled = true; btn.textContent = 'Vérification…';
+      try { if (await B.check(p)) { B.pin = p; store.set('ts_pin', p); start(); return; } toast('Code incorrect.', true); }
+      catch (e) { toast(errMsg(e), true); }
+      btn.disabled = false; btn.textContent = 'Entrer en régie';
+    };
+    const btn = h('button', { class: 'btn gold', onclick: go }, 'Entrer en régie');
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    root.replaceChildren(h('div', { class: 'lock card' }, LOGO(), h('p', { class: 'help', style: 'text-align:center' }, msg || 'Régie de l’émission — réservée à l’équipe.'), inp, btn,
+      h('p', { class: 'help' }, 'Pour répéter sans connexion, ouvre la version locale : ', h('a', { href: baseUrl() + '?local#admin', style: 'color:var(--gold)' }, 'mode répétition'), '.')));
+    setTimeout(() => inp.focus(), 50);
+  }
+
+  // --- main ---
+  let started = false;
+  function start() {
+    if (started) return; started = true;
+    const top = h('div', { class: 'a-top' });
+    const tabs = h('div', { class: 'tabs' });
+    const content = h('div');
+    root.replaceChildren(top, tabs, content);
+    const netPill = h('span', { class: 'pill' }); B.onConn(v => netPill.replaceChildren(h('span', { class: 'dot' + (v ? '' : ' off') }), v ? (LOCAL ? 'Mode répétition (local)' : 'En ligne') : 'Hors ligne'));
+    const sndBtn = h('button', { class: 'btn sm', onclick: () => AE.unlock() });
+    const master = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: store.get('ts_master', 0.9), style: 'width:120px', oninput: e => AE.setMaster(+e.target.value), 'aria-label': 'Volume général' });
+    const stopBtn = h('button', { class: 'btn sm red', onclick: () => AE.stopAll(0.5) }, 'Stop sons');
+    top.append(LOGO(), netPill, sndBtn, h('span', { class: 'pill' }, 'Vol.', master), stopBtn);
+    const updSnd = () => { sndBtn.textContent = AE.ready ? (AE.loading ? 'Sons : chargement…' : 'Son actif') : 'Activer le son'; sndBtn.className = 'btn sm ' + (AE.ready ? 'green' : 'gold'); };
+    AE.on(updSnd); updSnd();
+    const TABS = [['desk', 'Régie'], ['sounds', 'Sons'], ['rounds', 'Manches'], ['settings', 'Réglages']];
+    const drawTabs = () => tabs.replaceChildren(...TABS.map(([k, l]) => h('button', { class: 'tab' + (tab === k ? ' on' : ''), onclick: () => { tab = k; drawTabs(); draw(); } }, l)));
+    drawTabs();
+    function draw() { content.replaceChildren(({ desk: Desk, sounds: Sounds, rounds: Rounds, settings: Settings })[tab]()); }
+    draw();
+    // audio + wake overlay
+    const ov = h('div', { class: 'ov' }, h('div', { class: 'card' }, LOGO(), h('p', null, 'Touche pour démarrer la régie : le son s’active et l’écran de l’iPad reste allumé.'), h('button', { class: 'btn gold', style: 'width:100%;min-height:60px;font-size:20px', onclick: () => { AE.unlock(); wake(); ov.remove(); } }, 'Démarrer la régie'),
+      h('p', { class: 'help' }, 'Branche l’iPad aux enceintes (câble jack/USB-C ou Bluetooth) et coupe le mode silencieux.')));
+    root.append(ov);
+    B.onState(s => { S = s; if (tab === 'desk' && deskUpd) deskUpd(); });
+    setInterval(adminTick, 250);
+    setInterval(pollTally, 1000);
+  }
+
+  async function act(fn, okMsg) { try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { toast(errMsg(e), true); if (String(e.message).includes('bad_pin')) { store.set('ts_pin', ''); } } }
+  const withExtra = patch => Object.assign({}, patch, { extra: Object.assign({}, (S && S.extra) || {}, patch.extra || {}) });
+
+  async function runStep(i) {
+    const st = steps[i]; if (!st) return;
+    cur = i; store.set('ts_cur', i); if (deskUpd) deskUpd();
+    if (cfg.autoSound !== false) { if (st.stop) AE.stopMusic(0.6); if (st.sound) AE.play(st.sound); }
+    await act(async () => {
+      if (st.action === 'open') await B.openVote(st.question, ['TRUTH', 'LIE'], cfg.voteSec || 0);
+      else if (st.action === 'close') await B.closeVote();
+      else if (st.action === 'results') await B.showResults();
+      else if (st.action === 'reveal') await B.update({ scene: 'reveal', answer: st.answer, object_name: st.object });
+      if (st.scene || st.patch || 'highlight' in st) {
+        const p = Object.assign({}, st.scene ? { scene: st.scene } : {}, st.patch || {});
+        if ('highlight' in st) p.extra = { highlight: st.highlight };
+        await B.update(withExtra(p));
+      }
+    });
+  }
+  async function adminTick() {
+    const s = S; if (!s) return;
+    if (tab === 'desk' && deskTimer) deskTimer();
+    if (s.poll_open && s.timer_end && cfg.autoClose !== false && B.now() > Date.parse(s.timer_end) && Date.now() - closing > 4000) {
+      closing = Date.now();
+      if (steps[cur] && steps[cur].action === 'open' && steps[cur + 1] && steps[cur + 1].action === 'close') await runStep(cur + 1);
+      else { if (cfg.autoSound !== false) { AE.stopMusic(0.4); AE.play('timeup'); } await act(() => B.closeVote()); }
+    }
+  }
+  let tallying = false;
+  async function pollTally() {
+    const s = S; if (tallying || !s || !s.poll_id || tab !== 'desk') return;
+    if (!s.poll_open && tallyData && tallyData.poll === s.poll_id && tallyData.final) return;
+    tallying = true;
+    try { const t = await B.tally(); tallyData = { poll: s.poll_id, counts: (t && t.counts) || {}, total: (t && t.total) || 0, final: !s.poll_open }; if (deskTally) deskTally(); } catch (e) { }
+    tallying = false;
+  }
+
+  // ---------- Régie tab ----------
+  let deskUpd = null, deskTimer = null, deskTally = null;
+  function Desk() {
+    // conductor
+    const curBox = h('div'), list = h('div', { class: 'steps' });
+    const prevB = h('button', { class: 'btn', onclick: () => runStep(Math.max(0, cur - 1)) }, '◀ Retour');
+    const nextB = h('button', { class: 'btn gold', onclick: () => runStep(cur + 1) }, 'SUIVANT ▶');
+    const nextInfo = h('div', { class: 'next-prev' });
+    const stepBtns = steps.map((st, i) => h('button', { class: 'step', onclick: () => runStep(i) }, h('span', { class: 'i' }, i + 1), h('span', null, st.title), st.sound ? h('span', { class: 'snd' }, '♪ ' + AE.c(st.sound).name) : null));
+    list.append(...stepBtns);
+    const col1 = h('div', { class: 'panel' }, h('h3', null, 'Conducteur'), curBox, h('div', { class: 'navrow' }, prevB, nextB), nextInfo, list);
+
+    // live controls
+    const sceneBtns = [['welcome', 'Accueil + QR'], ['title', 'Logo'], ['contestants', 'Candidats'], ['rules', 'Règles'], ['round', 'Manche'], ['vote', 'Vote'], ['results', 'Résultats'], ['box', 'Boîte'], ['reveal', 'Révélation'], ['scores', 'Scores'], ['winner', 'Gagnant'], ['end', 'Fin'], ['blank', 'Écran noir']]
+      .map(([k, l]) => h('button', { class: 'btn sm', 'data-k': k, onclick: () => act(() => B.update({ scene: k })) }, l));
+    const hlBtns = [['plato', 'Focus Platon', 'orange'], ['einstein', 'Focus Einstein', 'blue'], [null, 'Les deux', '']].map(([k, l, c]) => h('button', { class: 'btn sm ' + c, onclick: () => act(() => B.update(withExtra({ scene: 'contestants', extra: { highlight: k } }))) }, l));
+    const q = h('input', { type: 'text', value: 'TRUTH or LIE?', 'aria-label': 'Question du vote' });
+    const secs = h('select', { 'aria-label': 'Durée' }, [10, 15, 20, 30, 45, 60, 0].map(v => h('option', { value: v }, v ? v + ' s' : 'Sans chrono')));
+    secs.value = String(cfg.voteSec);
+    const openB = h('button', { class: 'btn green', onclick: () => { if (cfg.autoSound !== false) AE.play('suspense'); act(() => B.openVote(q.value.trim() || 'TRUTH or LIE?', ['TRUTH', 'LIE'], +secs.value)); } }, 'Ouvrir le vote');
+    const closeB = h('button', { class: 'btn red', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.4); AE.play('timeup'); } act(() => B.closeVote()); } }, 'Fermer');
+    const resB = h('button', { class: 'btn', onclick: () => act(() => B.showResults()) }, 'Montrer résultats');
+    const vStatus = h('div', { class: 'row', style: 'margin-top:8px' }), tallyBox = h('div', { class: 'tally' });
+    const objIn = h('input', { type: 'text', placeholder: 'Nom de l’objet révélé (ex. : VR headset)', 'aria-label': 'Objet révélé' });
+    const revT = h('button', { class: 'btn green', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play('truth'); } act(() => B.update({ scene: 'reveal', answer: 'TRUTH', object_name: objIn.value.trim() || null })); } }, 'C’était VRAI');
+    const revL = h('button', { class: 'btn red', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play('lie'); } act(() => B.update({ scene: 'reveal', answer: 'LIE', object_name: objIn.value.trim() || null })); } }, 'C’était FAUX');
+    const scoreN = { plato: h('div', { class: 'n p-c' }), einstein: h('div', { class: 'n e-c' }) };
+    const addScore = (p, d) => act(() => { const sc = Object.assign({ plato: 0, einstein: 0 }, (S && S.scores) || {}); sc[p] = Math.max(0, (sc[p] || 0) + d); return B.update({ scores: sc }); });
+    const sb = p => h('div', { class: 'sb' }, h('div', { style: 'font-weight:800' }, P[p].fr), scoreN[p], h('div', { class: 'g2' }, h('button', { class: 'btn sm', onclick: () => addScore(p, -1) }, '−1'), h('button', { class: 'btn sm gold', onclick: () => addScore(p, 1) }, '+1')));
+    const quick = h('div', { class: 'g2', style: 'margin-top:8px' });
+    const cap = h('input', { type: 'text', placeholder: 'Bandeau en bas de l’écran (ex. : Next round after the break!)', 'aria-label': 'Bandeau' });
+    const col2 = h('div', { class: 'grid' },
+      h('div', { class: 'panel' }, h('h3', null, 'Vote du public'), h('label', { class: 'f' }, 'Question', q), h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, secs), openB, closeB), h('div', { class: 'row', style: 'margin-top:8px' }, resB), vStatus, tallyBox),
+      h('div', { class: 'panel' }, h('h3', null, 'Révélation'), objIn, h('div', { class: 'g2', style: 'margin-top:8px' }, revT, revL)),
+      h('div', { class: 'panel' }, h('h3', null, 'Scores'), h('div', { class: 'scorebox' }, sb('plato'), sb('einstein')), quick),
+      h('div', { class: 'panel' }, h('h3', null, 'Écran projeté'), h('div', { class: 'g3' }, sceneBtns), h('div', { class: 'g3', style: 'margin-top:8px' }, hlBtns),
+        h('div', { class: 'row', style: 'margin-top:10px' }, h('div', { class: 'grow' }, cap), h('button', { class: 'btn sm gold', onclick: () => act(() => B.update({ caption: cap.value.trim() || null })) }, 'Afficher'), h('button', { class: 'btn sm', onclick: () => { cap.value = ''; act(() => B.update({ caption: null })); } }, 'Effacer'))));
+
+    // sound pads
+    const pads = h('div', { class: 'pads' });
+    const drawPads = () => pads.replaceChildren(...SLOTS.filter(s => !s.custom || AE.c(s.id).file).map(s => {
+      const c = AE.c(s.id), on = AE.playing(s.id), has = !!AE.bufs[s.id];
+      return h('button', { class: 'pad' + (s.music ? ' music' : '') + (on ? ' play' : '') + (!has && AE.ready && !AE.loading ? ' missing' : ''), onclick: () => AE.toggle(s.id) }, on ? h('span', { class: 'lvl' }) : null, c.name, h('small', null, (c.loop ? 'boucle · ' : '') + (c.file ? 'fichier' : 'intégré')));
+    }));
+    AE.ls = AE.ls.filter(f => !f._pads); const pf = () => drawPads(); pf._pads = 1; AE.on(pf); drawPads();
+    const col3 = h('div', { class: 'panel col3' }, h('h3', null, 'Sons (toucher = jouer / arrêter)'), pads, h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn sm', onclick: () => AE.stopMusic(1.2) }, 'Couper la musique (fondu)'), h('button', { class: 'btn sm red', onclick: () => AE.stopAll(0.2) }, 'Stop tout')));
+
+    deskUpd = () => {
+      const st = steps[cur], nx = steps[cur + 1];
+      curBox.replaceChildren(st ? h('div', { class: 'cur' }, h('div', { class: 'k' }, `Étape ${cur + 1} / ${steps.length}` + (st.round ? ` · Manche ${st.round}` : '')), h('h2', null, st.title), h('p', null, st.note),
+        h('div', { class: 'meta' }, st.sound ? h('span', { class: 'tag' }, '♪ ' + AE.c(st.sound).name) : null, st.scene ? h('span', { class: 'tag' }, 'Écran : ' + st.scene) : null, st.action ? h('span', { class: 'tag' }, ({ open: 'Ouvre le vote', close: 'Ferme le vote', results: 'Résultats', reveal: 'Révélation' })[st.action]) : null),
+        st.scoring ? h('div', { class: 'g2', style: 'margin-top:10px' }, h('button', { class: 'btn gold', onclick: () => addScore(st.scoring.guesser, 1) }, `+1 ${P[st.scoring.guesser].fr} (a deviné)`), h('button', { class: 'btn', onclick: () => addScore(st.scoring.teller, 1) }, `+1 ${P[st.scoring.teller].fr} (a bluffé)`)) : null)
+        : h('div', { class: 'cur' }, h('div', { class: 'k' }, 'Prêt'), h('h2', null, 'Appuie sur SUIVANT pour lancer l’étape 1'), h('p', null, steps[0].note)));
+      nextInfo.textContent = nx ? 'Ensuite : ' + nx.title : 'Dernière étape.';
+      nextB.disabled = !nx;
+      stepBtns.forEach((b, i) => { b.classList.toggle('now', i === cur); b.classList.toggle('done', i < cur); });
+      const nowB = stepBtns[cur]; if (nowB && list.isConnected) { const lr = list.getBoundingClientRect(), br = nowB.getBoundingClientRect(); if (br.top < lr.top || br.bottom > lr.bottom) list.scrollTop += br.top - lr.top - 60; }
+      if (S) {
+        sceneBtns.forEach(b => b.classList.toggle('on', b.dataset.k === S.scene));
+        scoreN.plato.textContent = S.scores.plato || 0; scoreN.einstein.textContent = S.scores.einstein || 0;
+        const t = S.teller; quick.replaceChildren(...(t ? [h('button', { class: 'btn sm', onclick: () => addScore(other(t), 1) }, `+1 ${P[other(t)].fr} (a deviné)`), h('button', { class: 'btn sm', onclick: () => addScore(t, 1) }, `+1 ${P[t].fr} (a bluffé)`)] : []));
+        openB.disabled = false; closeB.disabled = !S.poll_open;
+        deskTally(); deskTimer();
+      }
+    };
+    deskTimer = () => {
+      if (!S) return;
+      const parts = [h('span', { class: 'tag' }, S.poll_open ? 'VOTE OUVERT' : S.poll_id ? 'Vote fermé' : 'Aucun vote')];
+      if (S.poll_open && S.timer_end) parts.push(h('span', { class: 'timer-chip' }, Math.max(0, Math.ceil((Date.parse(S.timer_end) - B.now()) / 1000)) + ' s'));
+      if (S.results_visible) parts.push(h('span', { class: 'tag' }, 'Résultats affichés'));
+      if (S.answer) parts.push(h('span', { class: 'tag' }, 'Réponse : ' + S.answer));
+      vStatus.replaceChildren(...parts);
+    };
+    deskTally = () => {
+      if (!S || !S.poll_id) { tallyBox.replaceChildren(); return; }
+      const t = tallyData && tallyData.poll === S.poll_id ? tallyData : { counts: {}, total: 0 };
+      tallyBox.replaceChildren(h('div', { class: 'row' }, h('span', { class: 'big-n' }, t.total), h('span', { class: 'help' }, 'votes reçus (visible seulement ici)')),
+        ...S.poll_options.map((o, i) => { const n = t.counts[o] || 0, pc = t.total ? Math.round(100 * n / t.total) : 0; return h('div', { class: 'bar' }, h('i', { style: `width:${pc}%;background:${optColor(o, i)}` }), h('span', null, o), h('span', null, n + ' · ' + pc + '%')); }));
+    };
+    setTimeout(deskUpd, 0);
+    return h('div', { class: 'desk' }, col1, col2, col3);
+  }
+
+  // ---------- Sons tab ----------
+  function Sounds() {
+    const wrap = h('div', { class: 'lib' });
+    const draw = () => wrap.replaceChildren(
+      h('div', { class: 'warnbox' }, 'Chaque son a une version intégrée (générée par le site). Pour un vrai jingle ou de vrais rires, importe un fichier MP3/M4A (par ex. depuis Pixabay). Les fichiers restent enregistrés sur CET appareil.'),
+      ...SLOTS.map(s => {
+        const c = AE.c(s.id), on = AE.playing(s.id);
+        const file = h('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.wav,.aac,.ogg', class: 'hidden', onchange: e => AE.importFile(s.id, e.target.files[0]).then(draw) });
+        const name = s.custom ? h('input', { type: 'text', value: c.name, onchange: e => { AE.setCfg(s.id, { name: e.target.value.trim() || s.name }); } }) : h('div', { class: 'nm' }, c.name);
+        return h('div', { class: 'it' },
+          h('div', null, name, h('div', { class: 'src' }, c.file ? 'Fichier : ' + c.file : (DSP.has(s.id) ? 'Son intégré' : 'Vide — importe un fichier'))),
+          h('div', { class: 'row' }, h('button', { class: 'btn sm ' + (on ? 'gold' : ''), onclick: () => { AE.toggle(s.id); } }, on ? 'Stop' : 'Écouter'),
+            h('label', { class: 'row', style: 'font-size:13px;gap:4px' }, h('input', { type: 'checkbox', checked: c.loop, onchange: e => AE.setCfg(s.id, { loop: e.target.checked }) }), 'boucle')),
+          h('div', { class: 'vol' }, h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: c.vol, oninput: e => AE.setVol(s.id, +e.target.value), 'aria-label': 'Volume ' + c.name })),
+          h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => { if (!AE.ctx) AE.unlock(); file.click(); } }, 'Importer'), c.file ? h('button', { class: 'btn sm ghost', onclick: () => AE.resetSlot(s.id).then(draw) }, 'Retirer') : null, file));
+      }));
+    draw();
+    AE.ls = AE.ls.filter(f => !f._lib); const lf = () => { if (tab === 'sounds' && !wrap.contains(document.activeElement)) draw(); }; lf._lib = 1; AE.on(lf);
+    return h('div', { class: 'panel' }, h('h3', null, 'Bibliothèque sonore'), wrap);
+  }
+
+  // ---------- Manches tab ----------
+  function Rounds() {
+    const total = h('select', { onchange: e => { cfg.total = +e.target.value; saveCfg(); content(); } }, [3, 4, 5, 6, 7, 8, 9, 10].map(n => h('option', { value: n }, n + ' manches')));
+    const vs = h('select', { onchange: e => { cfg.voteSec = +e.target.value; saveCfg(); } }, [10, 15, 20, 30, 45, 60, 0].map(v => h('option', { value: v }, v ? v + ' s' : 'Sans chrono')));
+    const box = h('div', { class: 'rtable' });
+    const content = () => {
+      total.value = String(cfg.total); vs.value = String(cfg.voteSec);
+      box.replaceChildren(...cfg.rounds.slice(0, cfg.total).map((r, i) => {
+        const upd = (k, v) => { r[k] = v; saveCfg(); };
+        return h('div', { class: 'rrow' }, h('div', { class: 'n' }, i + 1),
+          h('select', { onchange: e => upd('teller', e.target.value), 'aria-label': 'Qui ouvre la boîte' }, h('option', { value: 'plato' }, 'Platon ouvre'), h('option', { value: 'einstein' }, 'Einstein ouvre')),
+          h('input', { type: 'text', value: r.object, placeholder: 'Objet, en anglais (affiché à l’écran)', onchange: e => upd('object', e.target.value.trim()), 'aria-label': 'Objet' }),
+          h('select', { onchange: e => upd('answer', e.target.value), 'aria-label': 'Vérité ou mensonge' }, h('option', { value: 'TRUTH' }, 'dit la VÉRITÉ'), h('option', { value: 'LIE' }, 'MENT')),
+          h('input', { class: 'notes', type: 'text', value: r.notes, placeholder: 'Idée de description / mensonge (aide-mémoire)', onchange: e => upd('notes', e.target.value.trim()), 'aria-label': 'Notes' }));
+      }));
+      [...box.children].forEach((row, i) => { const sel = row.querySelectorAll('select'); sel[0].value = cfg.rounds[i].teller; sel[1].value = cfg.rounds[i].answer; });
+    };
+    content();
+    return h('div', { class: 'panel' }, h('h3', null, 'Préparation des manches (secret — visible seulement en régie)'),
+      h('div', { class: 'g2', style: 'max-width:520px;margin-bottom:12px' }, h('label', { class: 'f' }, 'Nombre de manches', total), h('label', { class: 'f' }, 'Durée du vote', vs)), box,
+      h('p', { class: 'help' }, 'Ces réglages construisent le conducteur (onglet Régie) et sont enregistrés sur cet appareil. Le nom de l’objet s’affiche à l’écran au moment du verdict.'));
+  }
+
+  // ---------- Réglages tab ----------
+  function Settings() {
+    const link = (label, url) => h('div', { class: 'row' }, h('div', { class: 'grow' }, h('div', { style: 'font-weight:800' }, label), h('code', null, url)), h('button', { class: 'btn sm', onclick: () => { try { navigator.clipboard.writeText(url).then(() => toast('Lien copié')); } catch (e) { toast(url); } } }, 'Copier'));
+    const b = baseUrl(), L = LOCAL ? '?local' : '';
+    const vurl = h('input', { type: 'url', value: (S && S.vote_url) || '', placeholder: 'Lien court (optionnel), ex. : https://bit.ly/thinkers' });
+    const tgl = (k, label) => h('label', { class: 'row', style: 'font-weight:600' }, h('input', { type: 'checkbox', checked: cfg[k] !== false, onchange: e => { cfg[k] = e.target.checked; saveCfg(); } }), label);
+    let armed = false; const resetB = h('button', { class: 'btn red', onclick: async () => { if (!armed) { armed = true; resetB.textContent = 'Confirmer : tout remettre à zéro ?'; setTimeout(() => { armed = false; resetB.textContent = 'Remettre le show à zéro'; }, 4000); return; } await act(async () => { await B.reset(); await B.update({ extra: { session: uuid() } }); }, 'Show remis à zéro'); cur = -1; store.set('ts_cur', -1); armed = false; resetB.textContent = 'Remettre le show à zéro'; } }, 'Remettre le show à zéro');
+    const newPin = h('input', { type: 'text', placeholder: 'Nouveau code (6 caractères min.)', autocapitalize: 'characters' });
+    const io = h('textarea', { placeholder: 'Coller ici une configuration exportée…' });
+    return h('div', { class: 'grid', style: 'max-width:900px' },
+      h('div', { class: 'panel links grid' }, h('h3', null, 'Liens de l’émission'), link('Public (téléphones)', b + L), link('Écran projeté', b + L + '#screen'), link('Régie (cet écran)', b + L + '#admin'),
+        !LOCAL ? link('Répétition hors ligne (même appareil)', b + '?local#admin') : null),
+      h('div', { class: 'panel grid' }, h('h3', null, 'QR code'), h('label', { class: 'f' }, 'Adresse encodée dans le QR code', vurl), h('div', { class: 'row' }, h('button', { class: 'btn sm gold', onclick: () => act(() => B.update({ vote_url: vurl.value.trim() || null }), 'QR code mis à jour') }, 'Enregistrer'), h('span', { class: 'help' }, 'Vide = adresse du site.'))),
+      h('div', { class: 'panel grid' }, h('h3', null, 'Automatismes'), tgl('autoSound', 'Le conducteur lance les sons automatiquement'), tgl('autoClose', 'Fermer le vote automatiquement à la fin du chrono')),
+      h('div', { class: 'panel grid' }, h('h3', null, 'Sauvegarde de la préparation'), h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => { io.value = JSON.stringify({ cfg, sounds: AE.cfg }, null, 1); io.select(); } }, 'Exporter dans la zone'),
+        h('button', { class: 'btn sm gold', onclick: () => { try { const d = JSON.parse(io.value); if (d.cfg) { cfg = Object.assign(clone(DEF_CFG), d.cfg); saveCfg(); } if (d.sounds) { AE.cfg = d.sounds; AE.save(); } toast('Configuration importée'); } catch (e) { toast('Texte invalide', true); } } }, 'Importer depuis la zone')), io,
+        h('p', { class: 'help' }, 'Copie ce texte pour transférer la préparation (manches, réglages) sur un autre appareil. Les fichiers audio ne sont pas inclus.')),
+      !LOCAL ? h('div', { class: 'panel grid' }, h('h3', null, 'Sécurité'), h('div', { class: 'row' }, h('div', { class: 'grow' }, newPin), h('button', { class: 'btn sm', onclick: async () => { const v = newPin.value.trim().toUpperCase(); if (v.length < 6) return toast('6 caractères minimum', true); const r = await act(() => B.setPin(v)); if (r) { B.pin = v; store.set('ts_pin', v); newPin.value = ''; toast('Code changé : ' + v); } } }, 'Changer le code admin')),
+        h('button', { class: 'btn sm ghost', onclick: () => { store.set('ts_pin', ''); location.reload(); } }, 'Se déconnecter de la régie')) : null,
+      h('div', { class: 'panel grid' }, h('h3', null, 'Zone sensible'), h('p', { class: 'help' }, 'Efface les votes, les scores et revient à l’écran d’accueil. À faire avant le vrai show, après les répétitions.'), resetB));
+  }
+
+  // boot
+  if (LOCAL) start();
+  else if (B.pin) { B.check(B.pin).then(ok => ok ? start() : lockScreen('Code enregistré refusé. Entre le code admin.'), () => start()); }
+  else lockScreen();
+}
+
+// ---------- boot ----------
+(async () => {
+  try { await B.init(); } catch (e) { console.error(e); B.setConn(false); }
+  if (VIEW === 'admin') Admin(); else if (VIEW === 'screen') Screen(); else Phone();
+})();
+window.addEventListener('hashchange', () => location.reload());
+})();
