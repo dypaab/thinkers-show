@@ -379,6 +379,9 @@ const SLOTS = [
   ...[1, 2, 3, 4, 5, 6].map(n => ({ id: 'custom' + n, name: 'Perso ' + n, custom: 1 }))
 ];
 const SLOT = Object.fromEntries(SLOTS.map(s => [s.id, s]));
+const SILENT_WAV = (() => { const n = 800, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  let s = ''; b.forEach(x => s += String.fromCharCode(x)); return 'data:audio/wav;base64,' + btoa(s); })();
 const IDB = {
   open() { if (!this.p) this.p = new Promise((res, rej) => { const r = indexedDB.open('thinkers-show', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); return this.p; },
   async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('files', mode); const r = fn(t.objectStore('files')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); },
@@ -391,16 +394,23 @@ const AE = {
   save() { store.set('ts_sound_cfg', this.cfg); },
   setCfg(id, patch) { this.cfg[id] = Object.assign({}, this.cfg[id] || {}, patch); this.save(); this.emit(); },
   async unlock() {
+    // iOS/iPadOS: Web Audio is muted by silent mode unless the page is in "playback" mode.
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+    if (!this.keep) { // a looping silent <audio> element also switches iOS to playback mode
+      try { const a = document.createElement('audio'); a.setAttribute('playsinline', ''); a.loop = true; a.src = SILENT_WAV; a.volume = 0.01; this.keep = a; } catch (e) { }
+    }
+    try { const p = this.keep && this.keep.play(); if (p && p.catch) p.catch(() => { }); } catch (e) { }
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { toast('Ce navigateur ne gère pas le son.', true); return; }
       this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = store.get('ts_master', 0.9); this.master.connect(this.ctx.destination);
-      // play one silent buffer (iOS unlock)
       const b = this.ctx.createBuffer(1, 1, 22050), s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.ctx.destination); s.start(0);
-      this.loadAll();
+      this.ctx.onstatechange = () => this.emit();
     }
     if (this.ctx.state !== 'running') { try { await this.ctx.resume(); } catch (e) { } }
+    if (!this.started) { this.started = true; setTimeout(() => this.loadAll(), 50); }
     this.emit();
   },
+  test() { this.unlock().then(() => { if (!this.play('truth')) toast('Son impossible : touche « Activer le son ».', true); else toast('Tu dois entendre un « ding ». Sinon : volume, mode silencieux, enceinte.'); }); },
   get ready() { return !!this.ctx && this.ctx.state === 'running'; },
   async loadAll() { this.loading = true; this.emit(); for (const s of SLOTS) { await this.load(s.id); await new Promise(r => setTimeout(r, 15)); } this.loading = false; this.emit(); },
   decode(bytes) { return new Promise((res, rej) => { const p = this.ctx.decodeAudioData(bytes, res, rej); if (p && p.then) p.then(res, rej); }); },
@@ -414,7 +424,10 @@ const AE = {
   play(id) {
     if (!this.ctx) { toast('Active le son d’abord (bouton en haut).', true); return false; }
     if (this.ctx.state !== 'running') this.ctx.resume();
-    const b = this.bufs[id]; if (!b) { if (!this.loading || SLOT[id].custom) toast('Aucun son dans « ' + this.c(id).name + ' ».', true); return false; }
+    try { if (this.keep && this.keep.paused) this.keep.play().catch(() => { }); } catch (e) { }
+    let b = this.bufs[id];
+    if (!b && DSP.has(id) && !this.c(id).file) { const d = DSP.render(id); b = this.ctx.createBuffer(1, d.length, DSP.SR); b.getChannelData(0).set(d); this.bufs[id] = b; } // not prepared yet: render now
+    if (!b) { toast('Aucun son dans « ' + this.c(id).name + ' » (importe un fichier dans l’onglet Sons).', true); return false; }
     const c = this.c(id);
     if (SLOT[id] && SLOT[id].music) this.stopMusic(0.6, id);
     if (this.src[id]) this.stop(id, 0.05);
@@ -518,7 +531,8 @@ function Admin() {
     const sndBtn = h('button', { class: 'btn sm', onclick: () => AE.unlock() });
     const master = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: store.get('ts_master', 0.9), style: 'width:120px', oninput: e => AE.setMaster(+e.target.value), 'aria-label': 'Volume général' });
     const stopBtn = h('button', { class: 'btn sm red', onclick: () => AE.stopAll(0.5) }, 'Stop sons');
-    top.append(LOGO(), netPill, sndBtn, h('span', { class: 'pill' }, 'Vol.', master), stopBtn);
+    const testBtn = h('button', { class: 'btn sm', onclick: () => AE.test() }, 'Tester le son');
+    top.append(LOGO(), netPill, sndBtn, testBtn, h('span', { class: 'pill' }, 'Vol.', master), stopBtn);
     const updSnd = () => { sndBtn.textContent = AE.ready ? (AE.loading ? 'Sons : chargement…' : 'Son actif') : 'Activer le son'; sndBtn.className = 'btn sm ' + (AE.ready ? 'green' : 'gold'); };
     AE.on(updSnd); updSnd();
     const TABS = [['desk', 'Régie'], ['sounds', 'Sons'], ['rounds', 'Manches'], ['settings', 'Réglages']];
@@ -527,7 +541,7 @@ function Admin() {
     function draw() { content.replaceChildren(({ desk: Desk, sounds: Sounds, rounds: Rounds, settings: Settings })[tab]()); }
     draw();
     // audio + wake overlay
-    const ov = h('div', { class: 'ov' }, h('div', { class: 'card' }, LOGO(), h('p', null, 'Touche pour démarrer la régie : le son s’active et l’écran de l’iPad reste allumé.'), h('button', { class: 'btn gold', style: 'width:100%;min-height:60px;font-size:20px', onclick: () => { AE.unlock(); wake(); ov.remove(); } }, 'Démarrer la régie'),
+    const ov = h('div', { class: 'ov' }, h('div', { class: 'card' }, LOGO(), h('p', null, 'Touche pour démarrer la régie : le son s’active et l’écran de l’iPad reste allumé.'), h('button', { class: 'btn gold', style: 'width:100%;min-height:60px;font-size:20px', onclick: () => { AE.unlock().then(() => AE.play('whoosh')); wake(); ov.remove(); } }, 'Démarrer la régie'),
       h('p', { class: 'help' }, 'Branche l’iPad aux enceintes (câble jack/USB-C ou Bluetooth) et coupe le mode silencieux.')));
     root.append(ov);
     B.onState(s => { S = s; if (tab === 'desk' && deskUpd) deskUpd(); });
