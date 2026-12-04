@@ -5,7 +5,7 @@
 'use strict';
 const CFG = { url: 'https://hfkumaijxicabmqyizzl.supabase.co', key: 'sb_publishable_g9G1_pJoRnRUerfBYI0Y3A_x_Jp6fA6' };
 const LOCAL = new URLSearchParams(location.search).has('local');
-const VERSION = '1.4';
+const VERSION = '1.5';
 const VIEW = ({ admin: 'admin', screen: 'screen', regie: 'admin', ecran: 'screen', conducteur: 'cuesheet', cuesheet: 'cuesheet' })[location.hash.replace('#', '')] || 'vote';
 document.body.dataset.view = VIEW;
 
@@ -467,14 +467,14 @@ function Screen() {
 
 // ================= SOUND ENGINE (control desk) =================
 const SLOTS = [
-  { id: 'intro', name: "Générique d'ouverture", music: 1 }, { id: 'bed', name: 'Musique calme (fond)', music: 1, loop: 1, vol: 0.35 },
-  { id: 'plato', name: 'Entrée de Platon', music: 1 }, { id: 'einstein', name: "Entrée d'Einstein", music: 1 },
-  { id: 'round', name: 'Début de manche' }, { id: 'suspense', name: 'Suspense (vote)', music: 1, loop: 1, vol: 0.6 },
+  { id: 'intro', name: "Générique d'ouverture", music: 1, loop: 1 }, { id: 'bed', name: 'Musique calme (fond)', music: 1, loop: 1, vol: 0.35 },
+  { id: 'plato', name: 'Entrée de Platon', music: 1, loop: 1 }, { id: 'einstein', name: "Entrée d'Einstein", music: 1, loop: 1 },
+  { id: 'round', name: 'Début de manche', music: 1, loop: 1 }, { id: 'suspense', name: 'Suspense (vote)', music: 1, loop: 1, vol: 0.6 },
   { id: 'timeup', name: 'Fin du temps', vol: 0.7 }, { id: 'tick', name: 'Tic-tac (5 dernières s)', vol: 0.8 }, { id: 'whoosh', name: 'Transition' },
-  { id: 'drumroll', name: 'Roulement de tambour', music: 1 }, { id: 'chest', name: 'Ouverture du coffre', music: 1 }, { id: 'truth', name: 'Vérité ! (ding)' }, { id: 'lie', name: 'Mensonge ! (trombone)' },
-  { id: 'applause', name: 'Applaudissements' }, { id: 'laugh', name: 'Rires du public' }, { id: 'ooh', name: '« Ooooh » du public' },
-  { id: 'winner', name: 'Victoire', music: 1 }, { id: 'outro', name: 'Générique de fin', music: 1 },
-  ...[1, 2, 3, 4, 5, 6].map(n => ({ id: 'custom' + n, name: 'Perso ' + n, custom: 1 }))
+  { id: 'drumroll', name: 'Roulement de tambour', music: 1, loop: 1 }, { id: 'chest', name: 'Ouverture du coffre', dip: 1 }, { id: 'truth', name: 'Vérité ! (ding)' }, { id: 'lie', name: 'Mensonge ! (trombone)' },
+  { id: 'applause', name: 'Applaudissements', dip: 1 }, { id: 'laugh', name: 'Rires du public', dip: 1 }, { id: 'ooh', name: '« Ooooh » du public', dip: 1 },
+  { id: 'winner', name: 'Victoire', music: 1, loop: 1 }, { id: 'outro', name: 'Générique de fin', music: 1, loop: 1 },
+  ...[1, 2, 3, 4, 5, 6].map(n => ({ id: 'custom' + n, name: 'Perso ' + n, custom: 1, dip: 1 }))
 ];
 const SLOT = Object.fromEntries(SLOTS.map(s => [s.id, s]));
 const SILENT_WAV = (() => { const n = 800, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
@@ -488,7 +488,9 @@ const IDB = {
 const AE = {
   ctx: null, master: null, bufs: {}, src: {}, ls: [], cfg: store.get('ts_sound_cfg', {}), loading: true,
   on(f) { this.ls.push(f); }, emit() { this.ls.forEach(f => { try { f(); } catch (e) { console.error(e); } }); },
-  c(id) { const s = SLOT[id] || {}; return Object.assign({ vol: s.vol != null ? s.vol : 0.9, loop: !!s.loop, name: s.name }, this.cfg[id] || {}); },
+  c(id) { if (!this._mig) { this._mig = 1; if (!store.get('ts_snd_v14', 0)) { for (const k of Object.keys(this.cfg)) delete this.cfg[k].loop; store.set('ts_snd_v14', 1); this.save(); } }
+    return this._c(id); },
+  _c(id) { const s = SLOT[id] || {}; return Object.assign({ vol: s.vol != null ? s.vol : 0.9, loop: !!s.loop, name: s.name }, this.cfg[id] || {}); },
   save() { store.set('ts_sound_cfg', this.cfg); },
   setCfg(id, patch) { this.cfg[id] = Object.assign({}, this.cfg[id] || {}, patch); this.save(); this.emit(); },
   async unlock() {
@@ -501,7 +503,8 @@ const AE = {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { toast('Ce navigateur ne gère pas le son.', true); return; }
       this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = store.get('ts_master', 0.9); this.master.connect(this.ctx.destination);
-      this.music = this.ctx.createGain(); this.music.connect(this.master); // music bus (can be ducked under speech)
+      this.music = this.ctx.createGain(); this.music.connect(this.master);
+      this.bedBus = this.ctx.createGain(); this.bedBus.connect(this.master); // calm music: lowered (not stopped) while another music or a short crowd sound plays // music bus (can be ducked under speech)
       const b = this.ctx.createBuffer(1, 1, 22050), s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.ctx.destination); s.start(0);
       this.ctx.onstatechange = () => this.emit();
     }
@@ -528,31 +531,33 @@ const AE = {
     if (!b && DSP.has(id) && !this.c(id).file) { const d = DSP.render(id); b = this.ctx.createBuffer(1, d.length, DSP.SR); b.getChannelData(0).set(d); this.bufs[id] = b; } // not prepared yet: render now
     if (!b) { toast('Aucun son dans « ' + this.c(id).name + ' » (importe un fichier dans l’onglet Sons).', true); return false; }
     const c = this.c(id);
-    if (SLOT[id] && SLOT[id].music) this.stopMusic(0.6, id);
+    if (id === 'bed' && this.src.bed) return true; // already playing: never restart
+    if (SLOT[id] && SLOT[id].music && id !== 'bed') this.stopMusic(0.6, id);
     if (this.src[id]) this.stop(id, 0.05);
     const g = this.ctx.createGain(); g.gain.value = c.vol;
-    const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = !!c.loop || !!(opt && opt.loop); s.connect(g); g.connect((SLOT[id] && SLOT[id].music) || c.loop ? this.music : this.master); s.start();
+    const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = !!c.loop || !!(opt && opt.loop); s.connect(g); g.connect(id === 'bed' ? this.bedBus : (SLOT[id] && SLOT[id].music) || c.loop ? this.music : this.master); s.start();
     const rec = { s, g }; this.src[id] = rec;
-    s.onended = () => { if (this.src[id] === rec) { delete this.src[id]; this.emit(); this.resumeBed(id); } };
+    s.onended = () => { if (this.src[id] === rec) { delete this.src[id]; this.emit(); this.dipBed(); } };
     if (id === 'bed') this.bedStarted = true;
-    this.emit(); return true;
+    this.dipBed(); this.emit(); return true;
   },
   stop(id, fade = 0.4) {
-    const p = this.src[id]; if (!p) return; delete this.src[id]; this.resumeBed(id);
+    const p = this.src[id]; if (!p) return; delete this.src[id]; this.dipBed();
     const t = this.ctx.currentTime; try { p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(p.g.gain.value, t); p.g.gain.linearRampToValueAtTime(0.0001, t + fade); p.s.stop(t + fade + 0.05); } catch (e) { }
     this.emit();
   },
   toggle(id) { if (this.src[id]) this.stop(id); else this.play(id); },
-  stopMusic(fade = 0.6, except) { for (const id of Object.keys(this.src)) if (id !== except && SLOT[id] && (SLOT[id].music || this.c(id).loop)) this.stop(id, fade); },
+  stopMusic(fade = 0.6, except) { for (const id of Object.keys(this.src)) if (id !== except && id !== 'bed' && SLOT[id] && (SLOT[id].music || this.c(id).loop)) this.stop(id, fade); }, // the calm music is never stopped here
   stopAll(fade = 0.3) { this.setBedAuto(false); for (const id of Object.keys(this.src)) this.stop(id, fade); },
   // calm music H24: whenever another music stops (or ends), the calm background music comes back
   bedAuto: store.get('ts_bedauto', true), bedStarted: false,
-  anyMusic() { return Object.keys(this.src).some(k => SLOT[k] && SLOT[k].music); },
-  resumeBed(id) {
-    if (!this.bedAuto || !this.bedStarted || id === 'bed' || !(SLOT[id] && SLOT[id].music)) return;
-    clearTimeout(this._bt); this._bt = setTimeout(() => { if (this.bedAuto && !this.anyMusic()) this.play('bed'); }, 900);
+  anyMusic() { return Object.keys(this.src).some(k => k !== 'bed' && SLOT[k] && SLOT[k].music); },
+  dipBed() {
+    if (!this.bedBus) return;
+    const busy = Object.keys(this.src).some(k => k !== 'bed' && SLOT[k] && (SLOT[k].music || SLOT[k].dip || this.c(k).loop));
+    if (busy !== this._dip) { this._dip = busy; this.bedBus.gain.setTargetAtTime(busy ? 0.22 : 1, this.ctx.currentTime, 0.35); }
   },
-  setBedAuto(v) { this.bedAuto = !!v; store.set('ts_bedauto', this.bedAuto); if (v) { this.bedStarted = true; if (this.ctx && !this.anyMusic()) this.play('bed'); } else this.stop('bed', 1); this.emit(); },
+  setBedAuto(v) { this.bedAuto = !!v; store.set('ts_bedauto', this.bedAuto); if (v) { this.bedStarted = true; if (this.ctx) this.play('bed'); } else this.stop('bed', 1); this.emit(); },
   setVol(id, v) { this.setCfg(id, { vol: v }); const p = this.src[id]; if (p) p.g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); },
   ducked: false,
   duck(on) { this.ducked = !!on; if (this.music) this.music.gain.setTargetAtTime(on ? 0.12 : 1, this.ctx.currentTime, 0.25); this.emit(); },
@@ -714,7 +719,7 @@ function Admin() {
     return act(() => B.update(withExtra({ scene: 'call', extra: { call: { poll: S.poll_id, key: (S.round || 0) + (S.extra.sudden ? ':sd' : ''), choice } } })));
   }
   function liveReveal(answer, object) {
-    if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play(answer === 'TRUTH' ? 'truth' : 'lie'); AE.duck(true); setTimeout(() => { if (!AE.playing('bed')) AE.play('bed'); }, 1600); }
+    if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play(answer === 'TRUTH' ? 'truth' : 'lie'); }
     return act(() => B.update(revealPatch(answer, object)));
   }
   async function runStep(i) {
@@ -723,11 +728,10 @@ function Admin() {
     if (i >= 1 && !store.get('ts_t0', 0)) store.set('ts_t0', Date.now());
     if (deskUpd) deskUpd();
     if (cfg.autoSound !== false) {
-      if (st.bed) AE.stopMusic(0.6, 'bed'); else if (st.stop) AE.stopMusic(0.6);
-      if (st.sound) AE.play(st.sound, { loop: !!(SLOT[st.sound] && SLOT[st.sound].music) }); // music keeps going until the next step
-      if (st.bed) { AE.duck(true); if (!AE.playing('bed')) setTimeout(() => { if (steps[cur] === st && !AE.playing('bed')) AE.play('bed'); }, st.sound ? 1400 : 0); }
+      if (st.stop || st.bed) AE.stopMusic(0.6); // stops the other musics; the calm music keeps playing
+      if (st.sound) AE.play(st.sound);
+      if (AE.bedAuto && AE.ctx && !AE.playing('bed')) AE.play('bed');
     }
-    if (st.bed) AE.duck(true); else if ('duck' in st) AE.duck(st.duck); else if (st.sound && SLOT[st.sound] && SLOT[st.sound].music) AE.duck(false);
     await act(async () => {
       if (st.action === 'open') { await B.openVote(st.question, ['TRUTH', 'LIE'], cfg.voteSec || 0); await markPoll(); }
       else if (st.action === 'close') await B.closeVote();
@@ -1013,6 +1017,7 @@ function CueSheet() {
 }
 
 // ---------- boot ----------
+if (LOCAL) window.__AE = AE; // rehearsal mode only: lets tests inspect the sound engine
 ['plato', 'einstein'].forEach(p => { const im = new Image(); im.onload = () => { ART[p] = PHOTO_SVG(p, im.src, P[p].glow); }; im.src = 'img/' + p + '.jpg'; });
 (async () => {
   if (VIEW === 'cuesheet') { CueSheet(); return; }
