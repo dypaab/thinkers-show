@@ -189,6 +189,28 @@ body[data-view=vote] #v-vote,body[data-view=screen] #v-screen,body[data-view=adm
 .desk{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,.95fr);gap:12px;align-items:start}
 @media(max-width:1100px){.desk{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.desk .col3{grid-column:1/-1}}
 @media(max-width:700px){.desk{grid-template-columns:minmax(0,1fr)}}
+.desk2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;align-items:start}
+.desk2 .drawers{grid-column:1/-1}
+@media(max-width:820px){.desk2{grid-template-columns:minmax(0,1fr)}}
+.d-main .cur{padding:18px}
+.d-main .cur h2{font-size:28px}
+.d-main .cur p{font-size:17px;line-height:1.4}
+.d-main .navrow .btn{min-height:84px;font-size:22px}
+.d-main .navrow .btn.gold{font-size:26px;letter-spacing:.03em}
+.vbox:not(:empty){margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--bg2)}
+.vbox .big-n{font-size:44px}
+.tag.live{background:#22c55e33;color:#7ef0a6;border-color:#22c55e}
+.ok-line{margin:10px 0 0;color:#7ef0a6;font-weight:800}
+.fix{margin-top:10px;color:var(--dim);font-size:14px}.fix summary{cursor:pointer}
+.drawers{display:grid;gap:8px}
+.drawer{background:var(--bg2);border:1px solid var(--line);border-radius:14px}
+.drawer>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:10px;padding:14px 16px;min-height:52px;font-weight:800;font-size:16px}
+.drawer>summary::-webkit-details-marker{display:none}
+.drawer>summary::before{content:'▸';color:var(--gold);transition:transform .15s}
+.drawer[open]>summary::before{transform:rotate(90deg)}
+.drawer>summary small{font-weight:600;color:var(--dim);font-size:13px}
+.drawer .dr-body{padding:0 14px 14px}
+.drawer .steps{margin-top:0;border-top:0;padding-top:0}
 .panel{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:14px}
 .panel h3{margin:0 0 10px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 .cur{border-radius:14px;padding:14px;background:linear-gradient(135deg,#ffc53122,#ffffff05);border:1px solid var(--gold)}
@@ -2931,7 +2953,7 @@ const DSP = (() => {
 'use strict';
 const CFG = { url: 'https://hfkumaijxicabmqyizzl.supabase.co', key: 'sb_publishable_g9G1_pJoRnRUerfBYI0Y3A_x_Jp6fA6' };
 const LOCAL = new URLSearchParams(location.search).has('local');
-const VERSION = '1.2';
+const VERSION = '1.3';
 const VIEW = ({ admin: 'admin', screen: 'screen', regie: 'admin', ecran: 'screen', conducteur: 'cuesheet', cuesheet: 'cuesheet' })[location.hash.replace('#', '')] || 'vote';
 document.body.dataset.view = VIEW;
 
@@ -3392,7 +3414,7 @@ function Screen() {
 
 // ================= SOUND ENGINE (control desk) =================
 const SLOTS = [
-  { id: 'intro', name: "Générique d'ouverture", music: 1 }, { id: 'bed', name: 'Fond musical', music: 1, loop: 1, vol: 0.35 },
+  { id: 'intro', name: "Générique d'ouverture", music: 1 }, { id: 'bed', name: 'Musique calme (fond)', music: 1, loop: 1, vol: 0.35 },
   { id: 'plato', name: 'Entrée de Platon', music: 1 }, { id: 'einstein', name: "Entrée d'Einstein", music: 1 },
   { id: 'round', name: 'Début de manche' }, { id: 'suspense', name: 'Suspense (vote)', music: 1, loop: 1, vol: 0.6 },
   { id: 'timeup', name: 'Fin du temps', vol: 0.7 }, { id: 'tick', name: 'Tic-tac (5 dernières s)', vol: 0.8 }, { id: 'whoosh', name: 'Transition' },
@@ -3501,10 +3523,10 @@ function buildSteps(cfg) {
   const st = [], add = o => st.push(o);
   add({ title: 'Avant le show', note: 'Musique d’ambiance. L’écran affiche le QR code : le public se connecte.', scene: 'welcome', sound: 'bed', highlight: null, patch: { round: 0, caption: null }, extraPatch: { sudden: false } });
   add({ title: 'Générique d’ouverture', note: 'Animation du titre + générique. Le présentateur entre à la fin.', scene: 'intro', sound: 'intro' });
-  add({ title: 'Accueil du présentateur', note: '« Good evening and welcome to THE THINKERS SHOW! » (afficher « APPLAUSE! » si la salle est timide)', scene: 'title', sound: 'applause' });
+  add({ title: 'Accueil du présentateur', note: '« Good evening and welcome to THE THINKERS SHOW! » (afficher « APPLAUSE! » si la salle est timide)', scene: 'title', sound: 'applause', bed: true });
   add({ title: 'Entrée de Platon', note: 'Platon entre côté gauche et salue le public.', scene: 'contestants', highlight: 'plato', sound: 'plato' });
   add({ title: 'Entrée d’Einstein', note: 'Einstein entre côté droit.', scene: 'contestants', highlight: 'einstein', sound: 'einstein' });
-  add({ title: 'Face à face', note: 'Les deux candidats se toisent. Petite pique entre eux.', scene: 'contestants', highlight: null, sound: 'ooh' });
+  add({ title: 'Face à face', note: 'Les deux candidats se toisent. Petite pique entre eux.', scene: 'contestants', highlight: null, sound: 'ooh', bed: true });
   const slides = pos => (cfg.slides || []).filter(d => d.pos === pos && (d.title || d.text)).forEach(d => add({ title: 'Diapo · ' + (d.title || 'sans titre'), note: 'Diapo affichée à l’écran. ' + (d.text || '').split('\n').filter(Boolean).length + ' ligne(s).', scene: 'slide', slide: { title: d.title || '', lines: (d.text || '').split('\n').map(x => x.trim()).filter(Boolean) }, sound: d.sound || null, stop: !!d.sound, duck: true }));
   slides('start');
   add({ title: 'Les règles', note: 'Le présentateur explique les règles (30 s max). La musique passe en fond, le QR code reste affiché.', scene: 'rules', sound: 'bed', duck: true });
@@ -3512,15 +3534,15 @@ function buildSteps(cfg) {
     const t = r.teller === 'einstein' ? 'einstein' : 'plato', g = other(t), obj = r.object || '(objet non défini)';
     const ans = r.answer === 'TRUTH' ? 'TRUTH' : r.answer === 'LIE' ? 'LIE' : null; // null = decided live on stage
     const base = { round: n, tieOnly };
-    add(Object.assign({}, base, { title: `${L} · Annonce`, note: `${P[t].fr} ouvre la boîte. Objet secret : ${obj} — ` + (ans ? `il va ${ans === 'TRUTH' ? 'dire la VÉRITÉ' : 'MENTIR'}.` : 'il décide sur scène : vérité ou mensonge.'), scene: 'round', sound: 'round', stop: true, patch: { round: n, teller: t, total_rounds: cfg.total, caption: null }, extraPatch: { sudden: !!tieOnly } }));
-    add(Object.assign({}, base, { title: `${L} · Description`, note: `${P[t].fr} décrit l’objet. ${P[g].fr} pose 2 questions max.` + (r.notes ? ' Idée : ' + r.notes : ''), scene: 'round', stop: true }));
-    add(Object.assign({}, base, { title: `${L} · Vote du public`, note: cfg.voteSec ? `Le vote s’ouvre (${cfg.voteSec} s) et se ferme tout seul à la fin du chrono.` : 'Le vote s’ouvre SANS chrono. Appuie sur SUIVANT quand tu veux le fermer.', action: 'open', question: `${P[t].name}: TRUTH or LIE?`, sound: 'suspense' }));
-    add(Object.assign({}, base, { title: `${L} · Fin du vote`, note: 'Le vote est fermé.', action: 'close', sound: 'timeup', stop: true }));
-    add(Object.assign({}, base, { title: `${L} · Choix de ${P[g].fr}`, note: `${P[g].fr} annonce sa réponse. Touche ce qu’il dit : l’écran l’affiche en grand et les points seront comptés tout seuls au verdict.`, action: 'call', scene: 'call', guesser: g }));
-    if (!tieOnly) add(Object.assign({}, base, { title: `${L} · Avis du public`, note: 'Les résultats du public s’affichent.', action: 'results', sound: 'whoosh' }));
+    add(Object.assign({}, base, { title: `${L} · Annonce`, note: `${P[t].fr} ouvre la boîte. Objet secret : ${obj} — ` + (ans ? `il va ${ans === 'TRUTH' ? 'dire la VÉRITÉ' : 'MENTIR'}.` : 'il décide sur scène : vérité ou mensonge.'), scene: 'round', sound: 'round', bed: true, patch: { round: n, teller: t, total_rounds: cfg.total, caption: null }, extraPatch: { sudden: !!tieOnly } }));
+    add(Object.assign({}, base, { title: `${L} · Description + vote`, note: `${P[t].fr} décrit l’objet, ${P[g].fr} pose ses questions. Le vote est OUVERT : le public vote pendant qu’ils parlent. Musique calme en fond.` + (cfg.voteSec ? ` Chrono : ${cfg.voteSec} s.` : ' Pas de chrono : c’est toi qui décides quand passer à la suite.') + (r.notes ? ' Idée : ' + r.notes : ''), action: 'open', question: `${P[t].name}: TRUTH or LIE?`, scene: 'vote', bed: true }));
+    add(Object.assign({}, base, { title: `${L} · Musique de suspense`, note: 'Derniers instants pour voter : la musique stressante remplace la musique calme. Le vote reste ouvert.', sound: 'suspense', duck: false, vbox: true }));
+    add(Object.assign({}, base, { title: `${L} · Fin du vote`, note: 'Le vote se ferme et la musique de suspense s’arrête.', action: 'close', sound: 'timeup', stop: true }));
+    add(Object.assign({}, base, { title: `${L} · Choix de ${P[g].fr}`, note: `${P[g].fr} annonce sa réponse. Touche ce qu’il dit : l’écran l’affiche en grand et les points seront comptés tout seuls au verdict.`, action: 'call', scene: 'call', guesser: g, bed: true }));
+    if (!tieOnly) add(Object.assign({}, base, { title: `${L} · Avis du public`, note: 'Les résultats du public s’affichent.', action: 'results', sound: 'whoosh', bed: true }));
     add(Object.assign({}, base, { title: `${L} · On ouvre la boîte`, note: `Suspense… ${P[t].fr} ouvre la boîte et sort l’objet sur le « ta-da ».`, scene: 'box', sound: 'chest', stop: true }));
-    add(Object.assign({}, base, { title: `${L} · Verdict`, note: ans ? `C’était ${ans === 'TRUTH' ? 'la VÉRITÉ' : 'un MENSONGE'} : ${obj}.` : 'Décidé sur scène : touche VRAI ou FAUX selon ce qu’a fait le candidat.', action: 'reveal', answer: ans, object: r.object || null, sound: ans ? (ans === 'TRUTH' ? 'truth' : 'lie') : null }));
-    add(Object.assign({}, base, { title: `${L} · Scores`, note: 'Les points ont été comptés au verdict. Boutons de correction si besoin.', scene: 'scores', sound: 'applause', scoring: { teller: t, guesser: g } }));
+    add(Object.assign({}, base, { title: `${L} · Verdict`, note: ans ? `C’était ${ans === 'TRUTH' ? 'la VÉRITÉ' : 'un MENSONGE'} : ${obj}.` : 'Décidé sur scène : touche VRAI ou FAUX selon ce qu’a fait le candidat.', action: 'reveal', answer: ans, object: r.object || null, sound: ans ? (ans === 'TRUTH' ? 'truth' : 'lie') : null, stop: true, bed: !!ans }));
+    add(Object.assign({}, base, { title: `${L} · Scores`, note: 'Les points ont été comptés au verdict. Boutons de correction si besoin.', scene: 'scores', sound: 'applause', scoring: { teller: t, guesser: g }, bed: true }));
   };
   cfg.rounds.slice(0, cfg.total).forEach((r, i) => {
     if (i === 0) slides('rules');
@@ -3528,7 +3550,7 @@ function buildSteps(cfg) {
     slides('r' + (i + 1));
   });
   slides('end');
-  add({ title: 'Le public en chiffres', note: 'Graphique : votants et bonnes réponses du public, manche par manche.', scene: 'stats', sound: 'whoosh', stop: true });
+  add({ title: 'Le public en chiffres', note: 'Graphique : votants et bonnes réponses du public, manche par manche.', scene: 'stats', sound: 'whoosh', bed: true });
   add({ title: 'Classement final', note: 'Le présentateur fait monter le suspense. En cas d’égalité, SUIVANT lance la mort subite.', scene: 'scores', sound: 'drumroll', stop: true, patch: { caption: null } });
   roundSteps(cfg.tiebreak || { teller: 'plato', object: '', answer: 'LIVE' }, cfg.total + 1, 'Mort subite', true);
   add({ title: 'Le gagnant', note: 'Annonce du vainqueur, applaudissements.', scene: 'winner', sound: 'winner', extraPatch: { sudden: false } });
@@ -3571,27 +3593,23 @@ function Admin() {
     const tabs = h('div', { class: 'tabs' });
     const content = h('div');
     root.replaceChildren(top, tabs, content);
-    const netPill = h('span', { class: 'pill' }); B.onConn(v => netPill.replaceChildren(h('span', { class: 'dot' + (v ? '' : ' off') }), v ? (LOCAL ? 'Mode répétition (local)' : 'En ligne') : 'Hors ligne'));
+    const netPill = h('span', { class: 'pill' }); B.onConn(v => netPill.replaceChildren(h('span', { class: 'dot' + (v ? '' : ' off') }), v ? (LOCAL ? 'Répétition' : 'En ligne') : 'Hors ligne'));
     const sndBtn = h('button', { class: 'btn sm', onclick: () => AE.unlock() });
-    const master = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: store.get('ts_master', 0.9), style: 'width:120px', oninput: e => AE.setMaster(+e.target.value), 'aria-label': 'Volume général' });
-    const stopBtn = h('button', { class: 'btn sm red', onclick: () => AE.stopAll(0.5) }, 'Stop sons');
-    const testBtn = h('button', { class: 'btn sm', onclick: () => AE.test() }, 'Tester le son');
+    const stopBtn = h('button', { class: 'btn sm red', onclick: () => AE.stopAll(0.5) }, '■ Stop sons');
     elapsedEl = h('span', { class: 'pill' }, 'Show 0:00');
-    const duckBtn = h('button', { class: 'btn sm', onclick: () => AE.duck(!AE.ducked) });
-    AE.on(() => { duckBtn.textContent = AE.ducked ? 'Musique basse (parole)' : 'Musique normale'; duckBtn.className = 'btn sm ' + (AE.ducked ? 'blue' : ''); }); duckBtn.textContent = 'Musique normale';
     document.addEventListener('keydown', e => { // presentation clickers send PageDown/PageUp
       const tg = e.target && e.target.tagName; if (/INPUT|TEXTAREA|SELECT/.test(tg || '')) return;
       if (['PageDown', 'ArrowRight', ' '].includes(e.key)) { e.preventDefault(); if (tab === 'desk') goNext(); }
       else if (['PageUp', 'ArrowLeft'].includes(e.key)) { e.preventDefault(); if (tab === 'desk') runStep(Math.max(0, cur - 1)); }
       else if (e.key === 'Escape') AE.stopAll(0.4);
     });
-    top.append(LOGO(), netPill, elapsedEl, sndBtn, duckBtn, testBtn, h('span', { class: 'pill' }, 'Vol.', master), stopBtn);
+    top.append(LOGO(), netPill, elapsedEl, sndBtn, stopBtn);
     const updSnd = () => { sndBtn.textContent = AE.ready ? (AE.loading ? 'Sons : chargement…' : 'Son actif') : 'Activer le son'; sndBtn.className = 'btn sm ' + (AE.ready ? 'green' : 'gold'); };
     AE.on(updSnd); updSnd();
-    const TABS = [['desk', 'Régie'], ['sounds', 'Sons'], ['rounds', 'Manches'], ['slides', 'Diapos'], ['settings', 'Réglages']];
+    const TABS = [['desk', '🎬 Show'], ['prep', 'Préparer'], ['sounds', 'Sons'], ['settings', 'Réglages']];
     const drawTabs = () => tabs.replaceChildren(...TABS.map(([k, l]) => h('button', { class: 'tab' + (tab === k ? ' on' : ''), onclick: () => { tab = k; drawTabs(); draw(); } }, l)));
     drawTabs();
-    function draw() { content.replaceChildren(({ desk: Desk, sounds: Sounds, rounds: Rounds, slides: Slides, settings: Settings })[tab]()); }
+    function draw() { content.replaceChildren(({ desk: Desk, sounds: Sounds, prep: () => h('div', { class: 'grid' }, Rounds(), Slides()), settings: Settings })[tab]()); }
     draw();
     // audio + wake overlay
     const ov = h('div', { class: 'ov' }, h('div', { class: 'card' }, LOGO(), h('p', null, 'Touche pour démarrer la régie : le son s’active et l’écran de l’iPad reste allumé.'), h('button', { class: 'btn gold', style: 'width:100%;min-height:60px;font-size:20px', onclick: () => { AE.unlock().then(() => AE.play('whoosh')); wake(); ov.remove(); } }, 'Démarrer la régie'),
@@ -3628,7 +3646,7 @@ function Admin() {
     return act(() => B.update(withExtra({ scene: 'call', extra: { call: { poll: S.poll_id, key: (S.round || 0) + (S.extra.sudden ? ':sd' : ''), choice } } })));
   }
   function liveReveal(answer, object) {
-    if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play(answer === 'TRUTH' ? 'truth' : 'lie'); }
+    if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play(answer === 'TRUTH' ? 'truth' : 'lie'); AE.duck(true); setTimeout(() => { if (!AE.playing('bed')) AE.play('bed'); }, 1600); }
     return act(() => B.update(revealPatch(answer, object)));
   }
   async function runStep(i) {
@@ -3636,8 +3654,12 @@ function Admin() {
     cur = i; store.set('ts_cur', i);
     if (i >= 1 && !store.get('ts_t0', 0)) store.set('ts_t0', Date.now());
     if (deskUpd) deskUpd();
-    if (cfg.autoSound !== false) { if (st.stop) AE.stopMusic(0.6); if (st.sound) AE.play(st.sound); }
-    if ('duck' in st) AE.duck(st.duck); else if (st.sound && SLOT[st.sound] && SLOT[st.sound].music) AE.duck(false);
+    if (cfg.autoSound !== false) {
+      if (st.bed) AE.stopMusic(0.6, 'bed'); else if (st.stop) AE.stopMusic(0.6);
+      if (st.sound) AE.play(st.sound);
+      if (st.bed) { AE.duck(true); if (!AE.playing('bed')) setTimeout(() => { if (steps[cur] === st && !AE.playing('bed')) AE.play('bed'); }, st.sound ? 1400 : 0); }
+    }
+    if (st.bed) AE.duck(true); else if ('duck' in st) AE.duck(st.duck); else if (st.sound && SLOT[st.sound] && SLOT[st.sound].music) AE.duck(false);
     await act(async () => {
       if (st.action === 'open') { await B.openVote(st.question, ['TRUTH', 'LIE'], cfg.voteSec || 0); await markPoll(); }
       else if (st.action === 'close') await B.closeVote();
@@ -3663,7 +3685,7 @@ function Admin() {
     }
     if (s.poll_open && s.timer_end && cfg.autoClose !== false && B.now() > Date.parse(s.timer_end) && Date.now() - closing > 4000) {
       closing = Date.now();
-      if (steps[cur] && steps[cur].action === 'open' && steps[cur + 1] && steps[cur + 1].action === 'close') await runStep(cur + 1);
+      const ci = [cur + 1, cur + 2].find(j => steps[j] && steps[j].action === 'close' && steps[cur].round === steps[j].round); if (ci !== undefined && steps[cur] && steps[cur].round) await runStep(ci);
       else { if (cfg.autoSound !== false) { AE.stopMusic(0.4); AE.play('timeup'); } await act(() => B.closeVote()); }
     }
   }
@@ -3679,91 +3701,106 @@ function Admin() {
   // ---------- Régie tab ----------
   let deskUpd = null, deskTimer = null, deskTally = null;
   function Desk() {
-    // conductor
-    const curBox = h('div'), list = h('div', { class: 'steps' });
+    // ---- 1. the big "now" card + SUIVANT ----
+    const curBox = h('div'), voteBox = h('div', { class: 'vbox' }), list = h('div', { class: 'steps' });
     const prevB = h('button', { class: 'btn', onclick: () => runStep(Math.max(0, cur - 1)) }, '◀ Retour');
     const nextB = h('button', { class: 'btn gold', onclick: () => goNext() }, 'SUIVANT ▶');
     const nextInfo = h('div', { class: 'next-prev' });
     const stepBtns = steps.map((st, i) => h('button', { class: 'step', onclick: () => runStep(i) }, h('span', { class: 'i' }, i + 1), h('span', null, st.title, st.tieOnly ? h('small', { class: 'tie' }, ' si égalité') : null), st.sound ? h('span', { class: 'snd' }, '♪ ' + AE.c(st.sound).name) : null));
     list.append(...stepBtns);
-    const col1 = h('div', { class: 'panel' }, h('h3', null, 'Conducteur'), curBox, h('div', { class: 'navrow' }, prevB, nextB), nextInfo, list);
+    const main = h('div', { class: 'd-main' }, curBox, voteBox, h('div', { class: 'navrow' }, prevB, nextB), nextInfo);
 
-    // live controls
-    const sceneBtns = [['welcome', 'Accueil + QR'], ['intro', 'Intro animée'], ['title', 'Logo'], ['contestants', 'Candidats'], ['rules', 'Règles'], ['round', 'Manche'], ['vote', 'Vote'], ['results', 'Résultats'], ['box', 'Boîte'], ['reveal', 'Révélation'], ['call', 'Choix candidat'], ['scores', 'Scores'], ['stats', 'Stats public'], ['qr', 'QR plein écran'], ['winner', 'Gagnant'], ['end', 'Fin'], ['blank', 'Écran noir']]
-      .map(([k, l]) => h('button', { class: 'btn sm', 'data-k': k, onclick: () => act(() => B.update({ scene: k })) }, l));
-    const hlBtns = [['plato', 'Focus Platon', 'orange'], ['einstein', 'Focus Einstein', 'blue'], [null, 'Les deux', '']].map(([k, l, c]) => h('button', { class: 'btn sm ' + c, onclick: () => act(() => B.update(withExtra({ scene: 'contestants', extra: { highlight: k } }))) }, l));
-    const q = h('input', { type: 'text', value: 'TRUTH or LIE?', 'aria-label': 'Question du vote' });
-    const secs = h('select', { 'aria-label': 'Durée' }, durOpts());
-    secs.value = String(cfg.voteSec);
-    const openB = h('button', { class: 'btn green', onclick: () => { if (cfg.autoSound !== false) AE.play('suspense'); act(async () => { await B.openVote(q.value.trim() || 'TRUTH or LIE?', ['TRUTH', 'LIE'], +secs.value); await markPoll(); }); } }, 'Ouvrir le vote');
-    const closeB = h('button', { class: 'btn red', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.4); AE.play('timeup'); } act(() => B.closeVote()); } }, 'Fermer');
-    const resB = h('button', { class: 'btn', onclick: () => act(() => B.showResults()) }, 'Montrer résultats');
-    const vStatus = h('div', { class: 'row', style: 'margin-top:8px' }), tallyBox = h('div', { class: 'tally' });
-    const objIn = h('input', { type: 'text', placeholder: 'Nom de l’objet révélé (ex. : VR headset)', 'aria-label': 'Objet révélé' });
-    const revT = h('button', { class: 'btn green', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play('truth'); } act(() => B.update(revealPatch('TRUTH', objIn.value.trim()))); } }, 'C’était VRAI');
-    const revL = h('button', { class: 'btn red', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play('lie'); } act(() => B.update(revealPatch('LIE', objIn.value.trim()))); } }, 'C’était FAUX');
+    // ---- 2. always visible on the side: scores + 3 audience signs ----
     const scoreN = { plato: h('div', { class: 'n p-c' }), einstein: h('div', { class: 'n e-c' }) };
     const addScore = (p, d) => act(() => { const sc = Object.assign({ plato: 0, einstein: 0 }, (S && S.scores) || {}); sc[p] = Math.max(0, (sc[p] || 0) + d); return B.update({ scores: sc }); });
-    const sb = p => h('div', { class: 'sb' }, h('div', { style: 'font-weight:800' }, P[p].fr), scoreN[p], h('div', { class: 'g2' }, h('button', { class: 'btn sm', onclick: () => addScore(p, -1) }, '−1'), h('button', { class: 'btn sm gold', onclick: () => addScore(p, 1) }, '+1')));
-    const quick = h('div', { class: 'g2', style: 'margin-top:8px' });
-    const cueBtns = ['APPLAUSE!', 'LAUGH!', 'OOOH!', 'CHEER!', 'SILENCE...'].map(t => h('button', { class: 'btn sm', onclick: () => act(() => B.update(withExtra({ extra: { cue: { text: t, id: uuid(), t: B.now() } } }))) }, t));
-    const rxBtn = h('button', { class: 'btn sm', onclick: () => act(() => B.update(withExtra({ extra: { reactions: !(S && S.extra.reactions) } }))) });
-    const cap = h('input', { type: 'text', placeholder: 'Bandeau en bas de l’écran (ex. : Next round after the break!)', 'aria-label': 'Bandeau' });
-    const col2 = h('div', { class: 'grid' },
-      h('div', { class: 'panel' }, h('h3', null, 'Vote du public'), h('label', { class: 'f' }, 'Question', q), h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, secs), openB, closeB), h('div', { class: 'row', style: 'margin-top:8px' }, resB), vStatus, tallyBox),
-      h('div', { class: 'panel' }, h('h3', null, 'Révélation'), objIn, h('div', { class: 'g2', style: 'margin-top:8px' }, revT, revL)),
-      h('div', { class: 'panel' }, h('h3', null, 'Scores'), h('div', { class: 'scorebox' }, sb('plato'), sb('einstein')), quick),
-      h('div', { class: 'panel' }, h('h3', null, 'Écran projeté'), h('div', { class: 'g3' }, sceneBtns), h('div', { class: 'g3', style: 'margin-top:8px' }, hlBtns),
-        h('h3', { style: 'margin-top:14px' }, 'Panneaux pour le public (3 s à l’écran)'), h('div', { class: 'g3' }, cueBtns), h('div', { class: 'row', style: 'margin-top:8px' }, rxBtn, h('span', { class: 'help' }, 'Les téléphones peuvent envoyer 👏 😂 😮 🔥 qui flottent sur l’écran.')),
-        h('div', { class: 'row', style: 'margin-top:10px' }, h('div', { class: 'grow' }, cap), h('button', { class: 'btn sm gold', onclick: () => act(() => B.update({ caption: cap.value.trim() || null })) }, 'Afficher'), h('button', { class: 'btn sm', onclick: () => { cap.value = ''; act(() => B.update({ caption: null })); } }, 'Effacer'))));
+    const sb = p => h('div', { class: 'sb' }, h('div', { style: 'font-weight:800' }, P[p].fr), scoreN[p], h('div', { class: 'g2' }, h('button', { class: 'btn sm', onclick: () => addScore(p, -1), 'aria-label': '−1 ' + P[p].fr }, '−1'), h('button', { class: 'btn sm gold', onclick: () => addScore(p, 1), 'aria-label': '+1 ' + P[p].fr }, '+1')));
+    const cue = t => act(() => B.update(withExtra({ extra: { cue: { text: t, id: uuid(), t: B.now() } } })));
+    const mkCue = t => h('button', { class: 'btn sm', onclick: () => cue(t) }, t);
+    const side = h('div', { class: 'panel d-side' }, h('h3', null, 'Scores'), h('div', { class: 'scorebox' }, sb('plato'), sb('einstein')),
+      h('h3', { style: 'margin-top:14px' }, 'Panneaux pour le public'), h('div', { class: 'g3' }, ['APPLAUSE!', 'LAUGH!', 'OOOH!'].map(mkCue)));
 
-    // sound pads
+    // ---- 3. drawers: everything else, closed by default ----
+    const drawer = (id, title, hint, ...kids) => {
+      const d = h('details', { class: 'drawer' }, h('summary', null, h('span', null, title), h('small', null, hint)), h('div', { class: 'dr-body' }, ...kids));
+      d.open = !!store.get('ts_dr_' + id, false); d.addEventListener('toggle', () => { store.set('ts_dr_' + id, d.open); if (d.open && id === 'steps') deskUpd(); }); return d;
+    };
+    // sounds
     const pads = h('div', { class: 'pads' });
     const drawPads = () => pads.replaceChildren(...SLOTS.filter(s => !s.custom || AE.c(s.id).file).map(s => {
       const c = AE.c(s.id), on = AE.playing(s.id), has = !!AE.bufs[s.id];
       return h('button', { class: 'pad' + (s.music ? ' music' : '') + (on ? ' play' : '') + (!has && AE.ready && !AE.loading ? ' missing' : ''), onclick: () => AE.toggle(s.id) }, on ? h('span', { class: 'lvl' }) : null, c.name, h('small', null, (c.loop ? 'boucle · ' : '') + (c.file ? 'fichier' : 'intégré')));
     }));
     AE.ls = AE.ls.filter(f => !f._pads); const pf = () => drawPads(); pf._pads = 1; AE.on(pf); drawPads();
-    const col3 = h('div', { class: 'panel col3' }, h('h3', null, 'Sons (toucher = jouer / arrêter)'), pads, h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn sm', onclick: () => AE.stopMusic(1.2) }, 'Couper la musique (fondu)'), h('button', { class: 'btn sm red', onclick: () => AE.stopAll(0.2) }, 'Stop tout')));
+    const master = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: store.get('ts_master', 0.9), style: 'width:140px', oninput: e => AE.setMaster(+e.target.value), 'aria-label': 'Volume général' });
+    const duckBtn = h('button', { class: 'btn sm', onclick: () => AE.duck(!AE.ducked) });
+    const updDuck = () => { duckBtn.textContent = AE.ducked ? 'Musique : basse (parole)' : 'Musique : normale'; duckBtn.className = 'btn sm ' + (AE.ducked ? 'blue' : ''); };
+    AE.ls = AE.ls.filter(f => !f._duck); updDuck._duck = 1; AE.on(updDuck); updDuck();
+    const dSounds = drawer('sounds', 'Sons', 'jouer un son à la main, volume', pads,
+      h('div', { class: 'row', style: 'margin-top:10px' }, h('span', { class: 'pill' }, 'Volume', master), duckBtn, h('button', { class: 'btn sm', onclick: () => AE.test() }, 'Tester le son'), h('button', { class: 'btn sm', onclick: () => AE.stopMusic(1.2) }, 'Couper la musique (fondu)')));
+    // screen
+    const sceneBtns = [['welcome', 'Accueil + QR'], ['intro', 'Intro animée'], ['title', 'Logo'], ['contestants', 'Candidats'], ['rules', 'Règles'], ['round', 'Manche'], ['vote', 'Vote'], ['results', 'Résultats'], ['box', 'Boîte'], ['reveal', 'Révélation'], ['call', 'Choix candidat'], ['scores', 'Scores'], ['stats', 'Stats public'], ['qr', 'QR plein écran'], ['winner', 'Gagnant'], ['end', 'Fin'], ['blank', 'Écran noir']]
+      .map(([k, l]) => h('button', { class: 'btn sm', 'data-k': k, onclick: () => act(() => B.update({ scene: k })) }, l));
+    const hlBtns = [['plato', 'Focus Platon', 'orange'], ['einstein', 'Focus Einstein', 'blue'], [null, 'Les deux', '']].map(([k, l, c]) => h('button', { class: 'btn sm ' + c, onclick: () => act(() => B.update(withExtra({ scene: 'contestants', extra: { highlight: k } }))) }, l));
+    const rxBtn = h('button', { class: 'btn sm', onclick: () => act(() => B.update(withExtra({ extra: { reactions: !(S && S.extra.reactions) } }))) });
+    const cap = h('input', { type: 'text', placeholder: 'Texte du bandeau (ex. : Next round after the break!)', 'aria-label': 'Bandeau' });
+    const dScreen = drawer('screen', 'Écran projeté', 'changer l’écran, bandeau, réactions',
+      h('div', { class: 'g3' }, sceneBtns), h('div', { class: 'g3', style: 'margin-top:8px' }, hlBtns),
+      h('div', { class: 'g3', style: 'margin-top:8px' }, ['CHEER!', 'SILENCE...'].map(mkCue), rxBtn),
+      h('div', { class: 'row', style: 'margin-top:10px' }, h('div', { class: 'grow' }, cap), h('button', { class: 'btn sm gold', onclick: () => act(() => B.update({ caption: cap.value.trim() || null })) }, 'Afficher'), h('button', { class: 'btn sm', onclick: () => { cap.value = ''; act(() => B.update({ caption: null })); } }, 'Effacer')));
+    // manual vote + verdict
+    const q = h('input', { type: 'text', value: 'TRUTH or LIE?', 'aria-label': 'Question du vote' });
+    const secs = h('select', { 'aria-label': 'Durée' }, durOpts()); secs.value = String(cfg.voteSec);
+    const openB = h('button', { class: 'btn green', onclick: () => { if (cfg.autoSound !== false) AE.play('bed'); act(async () => { await B.openVote(q.value.trim() || 'TRUTH or LIE?', ['TRUTH', 'LIE'], +secs.value); await markPoll(); }); } }, 'Ouvrir');
+    const closeB = h('button', { class: 'btn red', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.4); AE.play('timeup'); } act(() => B.closeVote()); } }, 'Fermer');
+    const objIn = h('input', { type: 'text', placeholder: 'Objet révélé (ex. : VR headset)', 'aria-label': 'Objet révélé' });
+    const dManual = drawer('manual', 'Hors conducteur', 'vote, verdict et points à la main',
+      h('label', { class: 'f' }, 'Question', q), h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, secs), openB, closeB, h('button', { class: 'btn', onclick: () => act(() => B.showResults()) }, 'Résultats')),
+      h('label', { class: 'f', style: 'margin-top:12px' }, 'Verdict', objIn), h('div', { class: 'g2', style: 'margin-top:8px' },
+        h('button', { class: 'btn green', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play('truth'); } act(() => B.update(revealPatch('TRUTH', objIn.value.trim()))); } }, 'C’était VRAI'),
+        h('button', { class: 'btn red', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play('lie'); } act(() => B.update(revealPatch('LIE', objIn.value.trim()))); } }, 'C’était FAUX')));
+    const dSteps = drawer('steps', 'Toutes les étapes', steps.length + ' étapes · toucher pour sauter', list);
+    const drawers = h('div', { class: 'drawers' }, dSteps, dSounds, dScreen, dManual);
 
+    const big = (cls, label, fn) => h('button', { class: 'btn ' + cls, style: 'min-height:60px;font-size:18px', onclick: fn }, label);
+    const curKey = () => S ? (S.round || 0) + (S.extra.sudden ? ':sd' : '') : '';
     deskUpd = () => {
       const st = steps[cur], nx = steps[cur + 1];
-      curBox.replaceChildren(st ? h('div', { class: 'cur' }, h('div', { class: 'k' }, `Étape ${cur + 1} / ${steps.length}` + (st.round ? ` · Manche ${st.round}` : '')), h('h2', null, st.title), h('p', null, st.note),
-        h('div', { class: 'meta' }, st.sound ? h('span', { class: 'tag' }, '♪ ' + AE.c(st.sound).name) : null, st.scene ? h('span', { class: 'tag' }, 'Écran : ' + st.scene) : null, st.action ? h('span', { class: 'tag' }, ({ open: 'Ouvre le vote', close: 'Ferme le vote', results: 'Résultats', reveal: 'Révélation' })[st.action]) : null),
-        st.action === 'call' ? h('div', { class: 'g2', style: 'margin-top:10px' }, h('button', { class: 'btn green', style: 'min-height:56px', onclick: () => setCall('TRUTH') }, `${P[st.guesser].fr} dit TRUTH`), h('button', { class: 'btn red', style: 'min-height:56px', onclick: () => setCall('LIE') }, `${P[st.guesser].fr} dit LIE`)) : null,
-        st.action === 'call' && S && S.extra.call && S.extra.call.key === (S.round || 0) + (S.extra.sudden ? ':sd' : '') ? h('p', { class: 'help' }, 'Réponse enregistrée : ' + S.extra.call.choice) : null,
-        st.action === 'reveal' && !st.answer ? h('div', { class: 'g2', style: 'margin-top:10px' }, h('button', { class: 'btn green', style: 'min-height:56px', onclick: () => liveReveal('TRUTH', st.object) }, 'C’était VRAI'), h('button', { class: 'btn red', style: 'min-height:56px', onclick: () => liveReveal('LIE', st.object) }, 'C’était FAUX')) : null,
-        st.scoring ? h('div', { class: 'g2', style: 'margin-top:10px' }, h('button', { class: 'btn sm', onclick: () => addScore(st.scoring.guesser, 1) }, `Correction : +1 ${P[st.scoring.guesser].fr}`), h('button', { class: 'btn sm', onclick: () => addScore(st.scoring.teller, 1) }, `Correction : +1 ${P[st.scoring.teller].fr}`)) : null)
-        : h('div', { class: 'cur' }, h('div', { class: 'k' }, 'Prêt'), h('h2', null, 'Appuie sur SUIVANT pour lancer l’étape 1'), h('p', null, steps[0].note)));
+      curBox.replaceChildren(st ? h('div', { class: 'cur' }, h('div', { class: 'k' }, `Étape ${cur + 1} / ${steps.length}` + (st.round ? (st.tieOnly ? ' · Mort subite' : ` · Manche ${st.round}`) : '')), h('h2', null, st.title), h('p', null, st.note),
+        st.sound ? h('div', { class: 'meta' }, h('span', { class: 'tag' }, '♪ ' + AE.c(st.sound).name)) : null,
+        st.action === 'call' ? h('div', { class: 'g2', style: 'margin-top:12px' }, big('green', `${P[st.guesser].fr} dit TRUTH`, () => setCall('TRUTH')), big('red', `${P[st.guesser].fr} dit LIE`, () => setCall('LIE'))) : null,
+        st.action === 'call' && S && S.extra.call && S.extra.call.key === curKey() ? h('p', { class: 'ok-line' }, '✓ Réponse enregistrée : ' + S.extra.call.choice) : null,
+        st.action === 'reveal' && !st.answer ? h('div', { class: 'g2', style: 'margin-top:12px' }, big('green', 'C’était VRAI', () => liveReveal('TRUTH', st.object)), big('red', 'C’était FAUX', () => liveReveal('LIE', st.object))) : null,
+        st.scoring ? h('details', { class: 'fix' }, h('summary', null, 'Corriger les points'), h('div', { class: 'g2', style: 'margin-top:8px' }, h('button', { class: 'btn sm', onclick: () => addScore(st.scoring.guesser, 1) }, `+1 ${P[st.scoring.guesser].fr}`), h('button', { class: 'btn sm', onclick: () => addScore(st.scoring.teller, 1) }, `+1 ${P[st.scoring.teller].fr}`))) : null)
+        : h('div', { class: 'cur' }, h('div', { class: 'k' }, 'Prêt'), h('h2', null, 'Appuie sur SUIVANT pour commencer'), h('p', null, steps[0].note)));
       nextInfo.textContent = nx ? 'Ensuite : ' + nx.title : 'Dernière étape.';
       nextB.disabled = !nx;
       stepBtns.forEach((b, i) => { b.classList.toggle('now', i === cur); b.classList.toggle('done', i < cur); });
-      const nowB = stepBtns[cur]; if (nowB && list.isConnected) { const lr = list.getBoundingClientRect(), br = nowB.getBoundingClientRect(); if (br.top < lr.top || br.bottom > lr.bottom) list.scrollTop += br.top - lr.top - 60; }
+      const nowB = stepBtns[cur]; if (nowB && dSteps.open && list.isConnected) { const lr = list.getBoundingClientRect(), br = nowB.getBoundingClientRect(); if (br.top < lr.top || br.bottom > lr.bottom) list.scrollTop += br.top - lr.top - 60; }
       if (S) {
         sceneBtns.forEach(b => b.classList.toggle('on', b.dataset.k === S.scene));
         scoreN.plato.textContent = S.scores.plato || 0; scoreN.einstein.textContent = S.scores.einstein || 0;
-        const t = S.teller; quick.replaceChildren(...(t ? [h('button', { class: 'btn sm', onclick: () => addScore(other(t), 1) }, `+1 ${P[other(t)].fr} (a deviné)`), h('button', { class: 'btn sm', onclick: () => addScore(t, 1) }, `+1 ${P[t].fr} (a bluffé)`)] : []));
-        openB.disabled = false; closeB.disabled = !S.poll_open;
-        rxBtn.textContent = 'Réactions du public : ' + (S.extra.reactions ? 'ON' : 'OFF'); rxBtn.className = 'btn sm ' + (S.extra.reactions ? 'green' : '');
+        closeB.disabled = !S.poll_open;
+        rxBtn.textContent = 'Réactions 👏 : ' + (S.extra.reactions ? 'ON' : 'OFF'); rxBtn.className = 'btn sm ' + (S.extra.reactions ? 'green' : '');
         deskTally(); deskTimer();
       }
     };
+    const showVote = () => { const st = steps[cur]; return !!S && !!S.poll_id && (S.poll_open || (st && st.round && ['open', 'close', 'call', 'results'].includes(st.action)) || (st && st.vbox)); };
     deskTimer = () => {
       if (!S) return;
-      const parts = [h('span', { class: 'tag' }, S.poll_open ? 'VOTE OUVERT' : S.poll_id ? 'Vote fermé' : 'Aucun vote')];
-      if (S.poll_open && S.timer_end) parts.push(h('span', { class: 'timer-chip' }, Math.max(0, Math.ceil((Date.parse(S.timer_end) - B.now()) / 1000)) + ' s'));
-      if (S.results_visible) parts.push(h('span', { class: 'tag' }, 'Résultats affichés'));
-      if (S.answer) parts.push(h('span', { class: 'tag' }, 'Réponse : ' + S.answer));
-      vStatus.replaceChildren(...parts);
+      const chip = voteBox.querySelector('.vstat'); if (!chip) return;
+      chip.replaceChildren(...[h('span', { class: 'tag ' + (S.poll_open ? 'live' : '') }, S.poll_open ? '● VOTE OUVERT' : 'Vote fermé'),
+        S.poll_open && S.timer_end ? h('span', { class: 'timer-chip' }, Math.max(0, Math.ceil((Date.parse(S.timer_end) - B.now()) / 1000)) + ' s') : null,
+        S.results_visible ? h('span', { class: 'tag' }, 'Résultats à l’écran') : null].filter(Boolean));
     };
     deskTally = () => {
-      if (!S || !S.poll_id) { tallyBox.replaceChildren(); return; }
+      if (!showVote()) { voteBox.replaceChildren(); return; }
       const t = tallyData && tallyData.poll === S.poll_id ? tallyData : { counts: {}, total: 0 };
-      tallyBox.replaceChildren(h('div', { class: 'row' }, h('span', { class: 'big-n' }, t.total), h('span', { class: 'help' }, 'votes reçus (visible seulement ici)')),
+      voteBox.replaceChildren(h('div', { class: 'row' }, h('span', { class: 'big-n' }, t.total), h('span', { class: 'help', style: 'margin:0' }, t.total > 1 ? 'votes' : 'vote'), h('div', { class: 'vstat row', style: 'margin-left:auto' })),
         ...S.poll_options.map((o, i) => { const n = t.counts[o] || 0, pc = t.total ? Math.round(100 * n / t.total) : 0; return h('div', { class: 'bar' }, h('i', { style: `width:${pc}%;background:${optColor(o, i)}` }), h('span', null, o), h('span', null, n + ' · ' + pc + '%')); }));
+      deskTimer();
     };
     setTimeout(deskUpd, 0);
-    return h('div', { class: 'desk' }, col1, col2, col3);
+    return h('div', { class: 'desk2' }, main, side, drawers);
   }
 
   // ---------- Sons tab ----------

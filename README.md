@@ -10,7 +10,7 @@ Un seul fichier, `index.html`, avec quatre vues :
 | **Conducteur imprimable** | `…/#conducteur` | à imprimer pour l'équipe |
 | **Répétition hors ligne** | `…/?local#admin`, `?local#screen`, `?local` | tout dans le même navigateur, sans serveur |
 
-Code admin : communiqué à l'équipe en privé (modifiable dans Régie › Réglages). Ne le publie pas.
+Code admin : communiqué à l'équipe en privé (modifiable dans l'onglet Réglages). Ne le publie pas.
 
 ## Le jour J
 
@@ -25,10 +25,12 @@ Après une mise à jour du site, GitHub peut mettre jusqu'à 10 minutes à servi
 
 ## Déroulé construit automatiquement
 
-Avant le show (QR + musique) → Générique animé → Accueil → Entrée de Platon → Entrée d'Einstein → Face à face → Règles (musique en fond) → pour chaque manche : Annonce, Description, Vote du public, Fin du vote, **Choix du candidat**, Avis du public, On ouvre la boîte, Verdict, Scores → Le public en chiffres → Classement final → **Mort subite (seulement en cas d'égalité)** → Gagnant → Fin (avec le générique de l'équipe).
+**Écran de régie simplifié** : l'onglet « Show » n'affiche que l'étape en cours, le gros bouton SUIVANT, les votes en direct et les scores. Le reste (liste des étapes, sons à la main, écran projeté, vote manuel) est rangé dans des tiroirs à ouvrir si besoin. Musique calme automatique dès qu'on parle.
+
+Avant le show (QR + musique) → Générique animé → Accueil → Entrée de Platon → Entrée d'Einstein → Face à face → Règles (musique en fond) → pour chaque manche : Annonce, **Description + vote ouvert** (musique calme, le public vote pendant qu'ils parlent), **Musique de suspense** (le vote reste ouvert), **Fin du vote** (coupe la musique), **Choix du candidat**, Avis du public, On ouvre la boîte, Verdict, Scores → Le public en chiffres → Classement final → **Mort subite (seulement en cas d'égalité)** → Gagnant → Fin (avec le générique de l'équipe).
 
 - **Points automatiques** (règle de Box of Lies) : à l'étape « Choix », tu touches ce que dit le candidat (TRUTH ou LIE). Au verdict, s'il a deviné juste il marque 1 point, sinon c'est celui qui a décrit l'objet qui marque. Les boutons de correction restent disponibles.
-- **« Décide sur scène »** (onglet Manches) : comme dans la vraie émission, le candidat choisit en direct de mentir ou non ; au verdict tu touches VRAI ou FAUX.
+- **« Décide sur scène »** (onglet Préparer) : comme dans la vraie émission, le candidat choisit en direct de mentir ou non ; au verdict tu touches VRAI ou FAUX.
 - **Vote** : sans chrono par défaut (tu le fermes avec SUIVANT). Avec un chrono, un tic-tac sonne pendant les 5 dernières secondes et le vote se ferme tout seul.
 
 ## Faire réagir la salle
