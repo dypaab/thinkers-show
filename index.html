@@ -2972,7 +2972,7 @@ const DSP = (() => {
 'use strict';
 const CFG = { url: 'https://hfkumaijxicabmqyizzl.supabase.co', key: 'sb_publishable_g9G1_pJoRnRUerfBYI0Y3A_x_Jp6fA6' };
 const LOCAL = new URLSearchParams(location.search).has('local');
-const VERSION = '1.5';
+const VERSION = '1.6';
 const VIEW = ({ admin: 'admin', screen: 'screen', regie: 'admin', ecran: 'screen', conducteur: 'cuesheet', cuesheet: 'cuesheet' })[location.hash.replace('#', '')] || 'vote';
 document.body.dataset.view = VIEW;
 
@@ -3486,6 +3486,9 @@ const AE = {
   async load(id) {
     if (!this.ctx) return; const c = this.c(id); let b = null;
     if (c.file) { try { const bytes = await IDB.get(id); if (bytes) b = await this.decode(bytes.slice(0)); } catch (e) { console.warn(e); } }
+    if (!b && SLOT[id] && !SLOT[id].custom && !c.synth) { // default sound shipped with the site (Pixabay, free licence)
+      try { const r = await fetch('sons/pixabay/' + id + '.mp3', { cache: 'force-cache' }); if (r.ok) { b = await this.decode(await r.arrayBuffer()); this.web = this.web || {}; this.web[id] = true; } } catch (e) { console.warn('son ' + id, e); }
+    }
     if (!b && DSP.has(id)) { const d = DSP.render(id); b = this.ctx.createBuffer(1, d.length, DSP.SR); b.getChannelData(0).set(d); }
     this.bufs[id] = b; this.emit();
   },
@@ -3783,7 +3786,7 @@ function Admin() {
     const pads = h('div', { class: 'pads' });
     const drawPads = () => pads.replaceChildren(...SLOTS.filter(s => !s.custom || AE.c(s.id).file).map(s => {
       const c = AE.c(s.id), on = AE.playing(s.id), has = !!AE.bufs[s.id];
-      return h('button', { class: 'pad' + (s.music ? ' music' : '') + (on ? ' play' : '') + (!has && AE.ready && !AE.loading ? ' missing' : ''), onclick: () => AE.toggle(s.id) }, on ? h('span', { class: 'lvl' }) : null, c.name, h('small', null, (c.loop ? 'boucle · ' : '') + (c.file ? 'fichier' : 'intégré')));
+      return h('button', { class: 'pad' + (s.music ? ' music' : '') + (on ? ' play' : '') + (!has && AE.ready && !AE.loading ? ' missing' : ''), onclick: () => AE.toggle(s.id) }, on ? h('span', { class: 'lvl' }) : null, c.name, h('small', null, (c.loop ? 'boucle · ' : '') + (c.file ? 'fichier' : (AE.web && AE.web[s.id]) ? 'Pixabay' : 'intégré')));
     }));
     AE.ls = AE.ls.filter(f => !f._pads); const pf = () => drawPads(); pf._pads = 1; AE.on(pf); drawPads();
     const master = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: store.get('ts_master', 0.9), style: 'width:140px', oninput: e => AE.setMaster(+e.target.value), 'aria-label': 'Volume général' });
