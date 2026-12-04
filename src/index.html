@@ -211,6 +211,25 @@ body[data-view=vote] #v-vote,body[data-view=screen] #v-screen,body[data-view=adm
 .drawer>summary small{font-weight:600;color:var(--dim);font-size:13px}
 .drawer .dr-body{padding:0 14px 14px}
 .drawer .steps{margin-top:0;border-top:0;padding-top:0}
+.btn.sign{min-height:58px;font-size:16px;font-weight:900;display:flex;gap:8px;align-items:center;justify-content:center}
+.btn.sign span{font-size:22px}
+.pads.quick{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.pads.quick .pad{min-height:62px}
+.pad.mine{border-color:var(--gold)}
+.pad.add{border-style:dashed;color:var(--gold);justify-content:center;text-align:center}
+.desk3{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+.desk3 .col{display:grid;gap:10px;align-content:start}
+.desk3 .d-main .cur h2{font-size:24px}.desk3 .d-main .cur p{font-size:15px}
+.desk3 .d-main .navrow .btn{min-height:72px}
+.desk3 .steps{max-height:30vh;margin-top:0;border-top:0;padding-top:0}
+.desk3 .pads.quick{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.desk3 .pads.quick .pad{min-height:46px;font-size:12px;padding:6px;border-radius:10px}
+.desk3 .pads.quick .pad small{font-size:10px}
+.desk3 .btn.sign{min-height:50px;font-size:14px}
+@media(max-width:1000px){.desk3 .pads.quick{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
+.desk3 .g3 .btn.sm{font-size:12px;padding:6px 4px}
+@media(max-width:1000px){.desk3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.desk3 .col:first-child{grid-column:1/-1}}
+@media(max-width:640px){.desk3{grid-template-columns:minmax(0,1fr)}}
 .panel{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:14px}
 .panel h3{margin:0 0 10px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 .cur{border-radius:14px;padding:14px;background:linear-gradient(135deg,#ffc53122,#ffffff05);border:1px solid var(--gold)}

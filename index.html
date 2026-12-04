@@ -211,6 +211,25 @@ body[data-view=vote] #v-vote,body[data-view=screen] #v-screen,body[data-view=adm
 .drawer>summary small{font-weight:600;color:var(--dim);font-size:13px}
 .drawer .dr-body{padding:0 14px 14px}
 .drawer .steps{margin-top:0;border-top:0;padding-top:0}
+.btn.sign{min-height:58px;font-size:16px;font-weight:900;display:flex;gap:8px;align-items:center;justify-content:center}
+.btn.sign span{font-size:22px}
+.pads.quick{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.pads.quick .pad{min-height:62px}
+.pad.mine{border-color:var(--gold)}
+.pad.add{border-style:dashed;color:var(--gold);justify-content:center;text-align:center}
+.desk3{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+.desk3 .col{display:grid;gap:10px;align-content:start}
+.desk3 .d-main .cur h2{font-size:24px}.desk3 .d-main .cur p{font-size:15px}
+.desk3 .d-main .navrow .btn{min-height:72px}
+.desk3 .steps{max-height:30vh;margin-top:0;border-top:0;padding-top:0}
+.desk3 .pads.quick{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.desk3 .pads.quick .pad{min-height:46px;font-size:12px;padding:6px;border-radius:10px}
+.desk3 .pads.quick .pad small{font-size:10px}
+.desk3 .btn.sign{min-height:50px;font-size:14px}
+@media(max-width:1000px){.desk3 .pads.quick{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
+.desk3 .g3 .btn.sm{font-size:12px;padding:6px 4px}
+@media(max-width:1000px){.desk3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.desk3 .col:first-child{grid-column:1/-1}}
+@media(max-width:640px){.desk3{grid-template-columns:minmax(0,1fr)}}
 .panel{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:14px}
 .panel h3{margin:0 0 10px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 .cur{border-radius:14px;padding:14px;background:linear-gradient(135deg,#ffc53122,#ffffff05);border:1px solid var(--gold)}
@@ -2953,7 +2972,7 @@ const DSP = (() => {
 'use strict';
 const CFG = { url: 'https://hfkumaijxicabmqyizzl.supabase.co', key: 'sb_publishable_g9G1_pJoRnRUerfBYI0Y3A_x_Jp6fA6' };
 const LOCAL = new URLSearchParams(location.search).has('local');
-const VERSION = '1.3';
+const VERSION = '1.4';
 const VIEW = ({ admin: 'admin', screen: 'screen', regie: 'admin', ecran: 'screen', conducteur: 'cuesheet', cuesheet: 'cuesheet' })[location.hash.replace('#', '')] || 'vote';
 document.body.dataset.view = VIEW;
 
@@ -3010,6 +3029,7 @@ const other = p => p === 'plato' ? 'einstein' : 'plato';
 const optCls = (o, i) => (o === 'TRUTH' || o === 'LIE') ? o : 'o' + (i === 1 ? 2 : i);
 const optColor = (o, i) => o === 'TRUTH' ? 'var(--truth)' : o === 'LIE' ? 'var(--lie)' : ['var(--plato)', 'var(--gold)', 'var(--einstein)', '#b18cff'][i % 4];
 
+const PHOTO_SVG = (p, url, color) => `<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><clipPath id="ph-${p}"><circle cx="80" cy="80" r="74"/></clipPath></defs><circle cx="80" cy="80" r="77" fill="#111"/><image href="${url}" x="0" y="0" width="160" height="160" preserveAspectRatio="xMidYMid slice" clip-path="url(#ph-${p})"/><circle cx="80" cy="80" r="76" fill="none" stroke="${color}" stroke-width="5"/></svg>`;
 const ART = {
   box: `<svg viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="bf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a4cff"/><stop offset="1" stop-color="#2a1a8a"/></linearGradient><linearGradient id="bs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a24b8"/><stop offset="1" stop-color="#1b105e"/></linearGradient></defs><ellipse cx="110" cy="202" rx="92" ry="10" fill="#000" opacity=".35"/><polygon points="28,82 142,82 142,196 28,196" fill="url(#bf)"/><polygon points="142,82 192,60 192,172 142,196" fill="url(#bs)"/><polygon points="28,82 78,60 192,60 142,82" fill="#8a70ff"/><rect x="78" y="82" width="15" height="114" fill="#ffc531"/><polygon points="160,74 171,69 171,182 160,187" fill="#d9a21f"/><polygon points="78,82 93,82 143,60 128,60" fill="#ffd866"/><polygon points="52,71 166,71 172,68 58,68" fill="#ffd866"/><ellipse cx="96" cy="62" rx="18" ry="9" fill="#ffc531" transform="rotate(-18 96 62)"/><ellipse cx="124" cy="62" rx="18" ry="9" fill="#ffc531" transform="rotate(18 124 62)"/><circle cx="110" cy="66" r="7" fill="#e0a400"/><text x="100" y="178" font-family="Anton,Impact,sans-serif" font-size="78" fill="#fff" opacity=".92">?</text><text x="34" y="132" font-family="Anton,Impact,sans-serif" font-size="34" fill="#fff" opacity=".35">?</text></svg>`,
   plato: `<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="80" cy="80" r="77" fill="#2b1a10" stroke="#ff8a3d" stroke-width="5"/><path d="M18 152 Q80 98 142 152Z" fill="#f4efe6"/><path d="M44 140 Q80 110 118 136" stroke="#ff8a3d" stroke-width="9" fill="none"/><rect x="70" y="96" width="20" height="18" fill="#e3ad84"/><ellipse cx="80" cy="72" rx="26" ry="30" fill="#f0c49a"/><path d="M54 68 Q55 40 80 40 Q105 40 106 68 Q98 52 80 52 Q62 52 54 68Z" fill="#ebe7df"/><path d="M55 76 Q56 120 80 124 Q104 120 105 76 Q97 98 80 98 Q63 98 55 76Z" fill="#ebe7df"/><path d="M67 89 Q80 82 93 89 Q80 94 67 89Z" fill="#d6d1c7"/><circle cx="70" cy="71" r="3.2" fill="#2b1a10"/><circle cx="90" cy="71" r="3.2" fill="#2b1a10"/><path d="M63 63 Q70 59 76 63 M84 63 Q90 59 97 63" stroke="#cfc9bd" stroke-width="3" fill="none" stroke-linecap="round"/><g fill="#6bbf59"><ellipse rx="7" ry="3.2" transform="translate(52 60) rotate(-70)"/><ellipse rx="7" ry="3.2" transform="translate(55 50) rotate(-50)"/><ellipse rx="7" ry="3.2" transform="translate(61 42) rotate(-35)"/><ellipse rx="7" ry="3.2" transform="translate(70 37) rotate(-15)"/><ellipse rx="7" ry="3.2" transform="translate(108 60) rotate(70)"/><ellipse rx="7" ry="3.2" transform="translate(105 50) rotate(50)"/><ellipse rx="7" ry="3.2" transform="translate(99 42) rotate(35)"/><ellipse rx="7" ry="3.2" transform="translate(90 37) rotate(15)"/></g><circle cx="80" cy="36" r="3.5" fill="#ffc531"/></svg>`,
@@ -3418,7 +3438,7 @@ const SLOTS = [
   { id: 'plato', name: 'Entrée de Platon', music: 1 }, { id: 'einstein', name: "Entrée d'Einstein", music: 1 },
   { id: 'round', name: 'Début de manche' }, { id: 'suspense', name: 'Suspense (vote)', music: 1, loop: 1, vol: 0.6 },
   { id: 'timeup', name: 'Fin du temps', vol: 0.7 }, { id: 'tick', name: 'Tic-tac (5 dernières s)', vol: 0.8 }, { id: 'whoosh', name: 'Transition' },
-  { id: 'drumroll', name: 'Roulement de tambour' }, { id: 'chest', name: 'Ouverture du coffre' }, { id: 'truth', name: 'Vérité ! (ding)' }, { id: 'lie', name: 'Mensonge ! (trombone)' },
+  { id: 'drumroll', name: 'Roulement de tambour', music: 1 }, { id: 'chest', name: 'Ouverture du coffre', music: 1 }, { id: 'truth', name: 'Vérité ! (ding)' }, { id: 'lie', name: 'Mensonge ! (trombone)' },
   { id: 'applause', name: 'Applaudissements' }, { id: 'laugh', name: 'Rires du public' }, { id: 'ooh', name: '« Ooooh » du public' },
   { id: 'winner', name: 'Victoire', music: 1 }, { id: 'outro', name: 'Générique de fin', music: 1 },
   ...[1, 2, 3, 4, 5, 6].map(n => ({ id: 'custom' + n, name: 'Perso ' + n, custom: 1 }))
@@ -3467,7 +3487,7 @@ const AE = {
     this.bufs[id] = b; this.emit();
   },
   playing(id) { return !!this.src[id]; },
-  play(id) {
+  play(id, opt) {
     if (!this.ctx) { toast('Active le son d’abord (bouton en haut).', true); return false; }
     if (this.ctx.state !== 'running') this.ctx.resume();
     try { if (this.keep && this.keep.paused) this.keep.play().catch(() => { }); } catch (e) { }
@@ -3478,19 +3498,28 @@ const AE = {
     if (SLOT[id] && SLOT[id].music) this.stopMusic(0.6, id);
     if (this.src[id]) this.stop(id, 0.05);
     const g = this.ctx.createGain(); g.gain.value = c.vol;
-    const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = !!c.loop; s.connect(g); g.connect((SLOT[id] && SLOT[id].music) || c.loop ? this.music : this.master); s.start();
+    const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = !!c.loop || !!(opt && opt.loop); s.connect(g); g.connect((SLOT[id] && SLOT[id].music) || c.loop ? this.music : this.master); s.start();
     const rec = { s, g }; this.src[id] = rec;
-    s.onended = () => { if (this.src[id] === rec) { delete this.src[id]; this.emit(); } };
+    s.onended = () => { if (this.src[id] === rec) { delete this.src[id]; this.emit(); this.resumeBed(id); } };
+    if (id === 'bed') this.bedStarted = true;
     this.emit(); return true;
   },
   stop(id, fade = 0.4) {
-    const p = this.src[id]; if (!p) return; delete this.src[id];
+    const p = this.src[id]; if (!p) return; delete this.src[id]; this.resumeBed(id);
     const t = this.ctx.currentTime; try { p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(p.g.gain.value, t); p.g.gain.linearRampToValueAtTime(0.0001, t + fade); p.s.stop(t + fade + 0.05); } catch (e) { }
     this.emit();
   },
   toggle(id) { if (this.src[id]) this.stop(id); else this.play(id); },
   stopMusic(fade = 0.6, except) { for (const id of Object.keys(this.src)) if (id !== except && SLOT[id] && (SLOT[id].music || this.c(id).loop)) this.stop(id, fade); },
-  stopAll(fade = 0.3) { for (const id of Object.keys(this.src)) this.stop(id, fade); },
+  stopAll(fade = 0.3) { this.setBedAuto(false); for (const id of Object.keys(this.src)) this.stop(id, fade); },
+  // calm music H24: whenever another music stops (or ends), the calm background music comes back
+  bedAuto: store.get('ts_bedauto', true), bedStarted: false,
+  anyMusic() { return Object.keys(this.src).some(k => SLOT[k] && SLOT[k].music); },
+  resumeBed(id) {
+    if (!this.bedAuto || !this.bedStarted || id === 'bed' || !(SLOT[id] && SLOT[id].music)) return;
+    clearTimeout(this._bt); this._bt = setTimeout(() => { if (this.bedAuto && !this.anyMusic()) this.play('bed'); }, 900);
+  },
+  setBedAuto(v) { this.bedAuto = !!v; store.set('ts_bedauto', this.bedAuto); if (v) { this.bedStarted = true; if (this.ctx && !this.anyMusic()) this.play('bed'); } else this.stop('bed', 1); this.emit(); },
   setVol(id, v) { this.setCfg(id, { vol: v }); const p = this.src[id]; if (p) p.g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); },
   ducked: false,
   duck(on) { this.ducked = !!on; if (this.music) this.music.gain.setTargetAtTime(on ? 0.12 : 1, this.ctx.currentTime, 0.25); this.emit(); },
@@ -3505,16 +3534,16 @@ const AE = {
 };
 
 // ================= CONTROL DESK =================
-const DEF_ROUNDS = [
-  { teller: 'plato', object: 'VR headset', answer: 'TRUTH', notes: 'Exemple — Platon y voit la caverne : « a helmet full of shadows ».' },
-  { teller: 'einstein', object: 'Mini drone', answer: 'LIE', notes: 'Exemple — Einstein dit que c’est « a pocket time machine ».' },
-  { teller: 'plato', object: 'Wireless earbuds', answer: 'LIE', notes: 'Exemple.' },
-  { teller: 'einstein', object: 'Smartwatch', answer: 'TRUTH', notes: 'Exemple.' },
-  { teller: 'plato', object: 'USB stick', answer: 'TRUTH', notes: 'Exemple.' },
-  { teller: 'einstein', object: 'Bluetooth speaker', answer: 'LIE', notes: 'Exemple.' },
+const DEF_ROUNDS = [ // script « Time-Travel Tonight — Box of Lies » (document de l'équipe)
+  { teller: 'einstein', object: 'A roll of toilet paper', answer: 'TRUTH', notes: 'Script : Platon répond TRUTH → point Platon (1–0).' },
+  { teller: 'plato', object: 'A Kinder Surprise egg', answer: 'TRUTH', notes: 'Script : Einstein répond TRUTH → point Einstein (1–1).' },
+  { teller: 'einstein', object: 'A photo of Einstein sticking out his tongue', answer: 'LIE', notes: 'Einstein MENT. Script : Platon répond TRUTH → point Einstein (1–2).' },
+  { teller: 'plato', object: 'A colander', answer: 'TRUTH', notes: 'Script : Einstein répond LIE → point Platon (2–2).' },
+  { teller: 'einstein', object: 'A deodorant', answer: 'TRUTH', notes: 'Action : Einstein vaporise. Script : Platon répond LIE → point Einstein (2–3).' },
+  { teller: 'plato', object: 'An alarm clock', answer: 'TRUTH', notes: 'Le réveil sonne pendant la révélation (minuteur de 60 s en secours). Script : Einstein répond LIE → point Platon (3–3).' },
   ...[7, 8, 9, 10].map(n => ({ teller: n % 2 ? 'plato' : 'einstein', object: '', answer: n % 2 ? 'TRUTH' : 'LIE', notes: '' }))
 ];
-const DEF_CFG = { v: 2, total: 6, voteSec: 0, autoSound: true, autoClose: true, rounds: DEF_ROUNDS, slides: [], tiebreak: { teller: 'plato', object: '', answer: 'LIVE', notes: '' }, credits: '' };
+const DEF_CFG = { v: 3, suddenDeath: false, teaser: 'Next week: Napoleon vs Cleopatra!', total: 6, voteSec: 0, autoSound: true, autoClose: true, rounds: DEF_ROUNDS, slides: [], tiebreak: { teller: 'plato', object: '', answer: 'LIVE', notes: '' }, credits: '' };
 const VOTE_DUR = [0, 30, 45, 60, 90, 120, 180, 20, 15, 10];
 const durOpts = () => VOTE_DUR.map(v => h('option', { value: v }, v ? (v >= 60 ? (v / 60) + ' min' + (v % 60 ? ' ' + v % 60 + ' s' : '') : v + ' s') : 'Sans chrono (tu fermes)'));
 const SLIDE_POS = n => [['start', 'Après l’entrée des candidats'], ['rules', 'Après les règles'], ...Array.from({ length: n }, (_, i) => ['r' + (i + 1), 'Après la manche ' + (i + 1)]), ['end', 'Avant le classement final']];
@@ -3538,8 +3567,8 @@ function buildSteps(cfg) {
     add(Object.assign({}, base, { title: `${L} · Description + vote`, note: `${P[t].fr} décrit l’objet, ${P[g].fr} pose ses questions. Le vote est OUVERT : le public vote pendant qu’ils parlent. Musique calme en fond.` + (cfg.voteSec ? ` Chrono : ${cfg.voteSec} s.` : ' Pas de chrono : c’est toi qui décides quand passer à la suite.') + (r.notes ? ' Idée : ' + r.notes : ''), action: 'open', question: `${P[t].name}: TRUTH or LIE?`, scene: 'vote', bed: true }));
     add(Object.assign({}, base, { title: `${L} · Musique de suspense`, note: 'Derniers instants pour voter : la musique stressante remplace la musique calme. Le vote reste ouvert.', sound: 'suspense', duck: false, vbox: true }));
     add(Object.assign({}, base, { title: `${L} · Fin du vote`, note: 'Le vote se ferme et la musique de suspense s’arrête.', action: 'close', sound: 'timeup', stop: true }));
+    if (!tieOnly) add(Object.assign({}, base, { title: `${L} · Avis du public`, note: 'Le présentateur lit le résultat du vote du public.', action: 'results', sound: 'whoosh', bed: true }));
     add(Object.assign({}, base, { title: `${L} · Choix de ${P[g].fr}`, note: `${P[g].fr} annonce sa réponse. Touche ce qu’il dit : l’écran l’affiche en grand et les points seront comptés tout seuls au verdict.`, action: 'call', scene: 'call', guesser: g, bed: true }));
-    if (!tieOnly) add(Object.assign({}, base, { title: `${L} · Avis du public`, note: 'Les résultats du public s’affichent.', action: 'results', sound: 'whoosh', bed: true }));
     add(Object.assign({}, base, { title: `${L} · On ouvre la boîte`, note: `Suspense… ${P[t].fr} ouvre la boîte et sort l’objet sur le « ta-da ».`, scene: 'box', sound: 'chest', stop: true }));
     add(Object.assign({}, base, { title: `${L} · Verdict`, note: ans ? `C’était ${ans === 'TRUTH' ? 'la VÉRITÉ' : 'un MENSONGE'} : ${obj}.` : 'Décidé sur scène : touche VRAI ou FAUX selon ce qu’a fait le candidat.', action: 'reveal', answer: ans, object: r.object || null, sound: ans ? (ans === 'TRUTH' ? 'truth' : 'lie') : null, stop: true, bed: !!ans }));
     add(Object.assign({}, base, { title: `${L} · Scores`, note: 'Les points ont été comptés au verdict. Boutons de correction si besoin.', scene: 'scores', sound: 'applause', scoring: { teller: t, guesser: g }, bed: true }));
@@ -3551,10 +3580,12 @@ function buildSteps(cfg) {
   });
   slides('end');
   add({ title: 'Le public en chiffres', note: 'Graphique : votants et bonnes réponses du public, manche par manche.', scene: 'stats', sound: 'whoosh', bed: true });
-  add({ title: 'Classement final', note: 'Le présentateur fait monter le suspense. En cas d’égalité, SUIVANT lance la mort subite.', scene: 'scores', sound: 'drumroll', stop: true, patch: { caption: null } });
-  roundSteps(cfg.tiebreak || { teller: 'plato', object: '', answer: 'LIVE' }, cfg.total + 1, 'Mort subite', true);
-  add({ title: 'Le gagnant', note: 'Annonce du vainqueur, applaudissements.', scene: 'winner', sound: 'winner', extraPatch: { sudden: false } });
-  add({ title: 'Fin de l’émission', note: '« Thank you and good night! » Générique de fin.', scene: 'end', sound: 'outro', extraPatch: { credits: cfg.credits || null } });
+  add({ title: 'Classement final', note: 'Le présentateur compte les points avec le public.' + (cfg.suddenDeath ? ' En cas d’égalité, SUIVANT lance la mort subite.' : ''), scene: 'scores', sound: 'drumroll', stop: true, patch: { caption: null } });
+  if (cfg.suddenDeath) roundSteps(cfg.tiebreak || { teller: 'plato', object: '', answer: 'LIVE' }, cfg.total + 1, 'Mort subite', true);
+  add({ title: 'Résultat final', note: 'Annonce du score (égalité 3–3 dans le script) ou du vainqueur, applaudissements.', scene: 'winner', sound: 'winner', extraPatch: { sudden: false } });
+  add({ title: 'Le mot de la fin', note: 'Einstein et Platon échangent quelques mots, se serrent la main, chacun dit une dernière phrase (Platon garde la passoire sur la tête).', scene: 'contestants', highlight: null, sound: 'applause', bed: true });
+  if (cfg.teaser) add({ title: 'La semaine prochaine…', note: 'Le présentateur remercie le public et annonce les invités de la semaine prochaine.', scene: 'slide', slide: { title: 'Next week…', lines: [cfg.teaser] }, sound: 'ooh', bed: true });
+  add({ title: 'Fin de l’émission', note: '« Thank you and good night! » Les invités saluent ensemble. Générique de fin.', scene: 'end', sound: 'outro', extraPatch: { credits: cfg.credits || null } });
   return st;
 }
 
@@ -3562,6 +3593,7 @@ function Admin() {
   const root = $('#v-admin');
   let cfg = Object.assign(clone(DEF_CFG), store.get('ts_cfg', {}));
   if ((cfg.v || 1) < 2) { cfg.voteSec = 0; cfg.v = 2; store.set('ts_cfg', cfg); }
+  if (cfg.v < 3) { store.set('ts_cfg_backup_v2', cfg); cfg.rounds = clone(DEF_ROUNDS); cfg.total = 6; cfg.suddenDeath = false; cfg.teaser = DEF_CFG.teaser; cfg.v = 3; store.set('ts_cfg', cfg); } // load the team's script once
   if (!Array.isArray(cfg.slides)) cfg.slides = [];
   if (!Array.isArray(cfg.rounds) || cfg.rounds.length < 10) cfg.rounds = (cfg.rounds || []).concat(DEF_ROUNDS.slice((cfg.rounds || []).length));
   let steps = buildSteps(cfg), cur = Math.min(store.get('ts_cur', -1), steps.length - 1), tab = 'desk', S = null, tallyData = null, closing = 0;
@@ -3603,7 +3635,10 @@ function Admin() {
       else if (['PageUp', 'ArrowLeft'].includes(e.key)) { e.preventDefault(); if (tab === 'desk') runStep(Math.max(0, cur - 1)); }
       else if (e.key === 'Escape') AE.stopAll(0.4);
     });
-    top.append(LOGO(), netPill, elapsedEl, sndBtn, stopBtn);
+    const bedBtn = h('button', { class: 'btn sm', onclick: () => AE.setBedAuto(!AE.bedAuto) });
+    const updBed = () => { bedBtn.textContent = '🎵 Musique calme : ' + (AE.bedAuto ? 'ON' : 'OFF'); bedBtn.className = 'btn sm ' + (AE.bedAuto ? 'blue' : ''); };
+    AE.on(updBed); updBed();
+    top.append(LOGO(), netPill, elapsedEl, sndBtn, bedBtn, stopBtn);
     const updSnd = () => { sndBtn.textContent = AE.ready ? (AE.loading ? 'Sons : chargement…' : 'Son actif') : 'Activer le son'; sndBtn.className = 'btn sm ' + (AE.ready ? 'green' : 'gold'); };
     AE.on(updSnd); updSnd();
     const TABS = [['desk', '🎬 Show'], ['prep', 'Préparer'], ['sounds', 'Sons'], ['settings', 'Réglages']];
@@ -3656,7 +3691,7 @@ function Admin() {
     if (deskUpd) deskUpd();
     if (cfg.autoSound !== false) {
       if (st.bed) AE.stopMusic(0.6, 'bed'); else if (st.stop) AE.stopMusic(0.6);
-      if (st.sound) AE.play(st.sound);
+      if (st.sound) AE.play(st.sound, { loop: !!(SLOT[st.sound] && SLOT[st.sound].music) }); // music keeps going until the next step
       if (st.bed) { AE.duck(true); if (!AE.playing('bed')) setTimeout(() => { if (steps[cur] === st && !AE.playing('bed')) AE.play('bed'); }, st.sound ? 1400 : 0); }
     }
     if (st.bed) AE.duck(true); else if ('duck' in st) AE.duck(st.duck); else if (st.sound && SLOT[st.sound] && SLOT[st.sound].music) AE.duck(false);
@@ -3708,7 +3743,11 @@ function Admin() {
     const nextInfo = h('div', { class: 'next-prev' });
     const stepBtns = steps.map((st, i) => h('button', { class: 'step', onclick: () => runStep(i) }, h('span', { class: 'i' }, i + 1), h('span', null, st.title, st.tieOnly ? h('small', { class: 'tie' }, ' si égalité') : null), st.sound ? h('span', { class: 'snd' }, '♪ ' + AE.c(st.sound).name) : null));
     list.append(...stepBtns);
-    const main = h('div', { class: 'd-main' }, curBox, voteBox, h('div', { class: 'navrow' }, prevB, nextB), nextInfo);
+    const voteTgl = h('button', { class: 'btn', style: 'min-height:56px;font-size:18px;width:100%;margin-top:10px', onclick: () => {
+      if (S && S.poll_open) { if (cfg.autoSound !== false) { AE.stopMusic(0.4); AE.play('timeup'); } act(() => B.closeVote()); }
+      else { const t = (S && S.teller) || 'plato'; act(async () => { await B.openVote(`${P[t].name}: TRUTH or LIE?`, ['TRUTH', 'LIE'], cfg.voteSec || 0); await markPoll(); }); }
+    } });
+    const main = h('div', { class: 'd-main' }, curBox, voteTgl, voteBox, h('div', { class: 'navrow' }, prevB, nextB), nextInfo);
 
     // ---- 2. always visible on the side: scores + 3 audience signs ----
     const scoreN = { plato: h('div', { class: 'n p-c' }), einstein: h('div', { class: 'n e-c' }) };
@@ -3716,14 +3755,26 @@ function Admin() {
     const sb = p => h('div', { class: 'sb' }, h('div', { style: 'font-weight:800' }, P[p].fr), scoreN[p], h('div', { class: 'g2' }, h('button', { class: 'btn sm', onclick: () => addScore(p, -1), 'aria-label': '−1 ' + P[p].fr }, '−1'), h('button', { class: 'btn sm gold', onclick: () => addScore(p, 1), 'aria-label': '+1 ' + P[p].fr }, '+1')));
     const cue = t => act(() => B.update(withExtra({ extra: { cue: { text: t, id: uuid(), t: B.now() } } })));
     const mkCue = t => h('button', { class: 'btn sm', onclick: () => cue(t) }, t);
+    const SIGNS = [['APPLAUSE!', 'applause', '👏'], ['LAUGH!', 'laugh', '😂'], ['OOOH!', 'ooh', '😮'], ['OPEN THE BOX!', 'chest', '🎁']];
+    const signBtns = SIGNS.map(([t, snd, ic]) => h('button', { class: 'btn sign', onclick: () => { AE.play(snd); cue(t); } }, h('span', null, ic), t));
+    const quick = h('div', { class: 'pads quick' });
+    const QUICK = ['drumroll', 'truth', 'lie', 'timeup', 'whoosh', 'suspense'];
+    const addFile = h('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.wav,.aac,.ogg', class: 'hidden', onchange: async e => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      const slot = SLOTS.find(x => x.custom && !AE.c(x.id).file); if (!slot) return toast('Les 6 emplacements perso sont pris : retire un son dans l’onglet Sons.', true);
+      if (!AE.ctx) await AE.unlock();
+      await AE.importFile(slot.id, f); if (AE.c(slot.id).file) AE.setCfg(slot.id, { name: f.name.replace(/\.[^.]+$/, '').slice(0, 28) });
+    } });
+    const drawQuick = () => quick.replaceChildren(...SLOTS.filter(x => !x.custom || AE.c(x.id).file).map(x => x.id).map(id => {
+      const on = AE.playing(id); return h('button', { class: 'pad' + (on ? ' play' : '') + (SLOT[id].custom ? ' mine' : ''), onclick: () => AE.toggle(id) }, on ? h('span', { class: 'lvl' }) : null, AE.c(id).name, h('small', null, SLOT[id].custom ? 'mon son' : on ? 'stop' : (SLOT[id].music ? 'musique' : '')));
+    }), h('button', { class: 'pad add', onclick: () => addFile.click() }, '+ Ajouter mon son', h('small', null, 'MP3 / M4A')), addFile);
+    AE.ls = AE.ls.filter(f => !f._quick); const qf = () => drawQuick(); qf._quick = 1; AE.on(qf); drawQuick();
     const side = h('div', { class: 'panel d-side' }, h('h3', null, 'Scores'), h('div', { class: 'scorebox' }, sb('plato'), sb('einstein')),
-      h('h3', { style: 'margin-top:14px' }, 'Panneaux pour le public'), h('div', { class: 'g3' }, ['APPLAUSE!', 'LAUGH!', 'OOOH!'].map(mkCue)));
+      h('h3', { style: 'margin-top:14px' }, 'Panneaux + son pour le public'), h('div', { class: 'g2' }, signBtns),
+      h('h3', { style: 'margin-top:14px' }, 'Sons (toucher = jouer / arrêter)'), quick);
 
     // ---- 3. drawers: everything else, closed by default ----
-    const drawer = (id, title, hint, ...kids) => {
-      const d = h('details', { class: 'drawer' }, h('summary', null, h('span', null, title), h('small', null, hint)), h('div', { class: 'dr-body' }, ...kids));
-      d.open = !!store.get('ts_dr_' + id, false); d.addEventListener('toggle', () => { store.set('ts_dr_' + id, d.open); if (d.open && id === 'steps') deskUpd(); }); return d;
-    };
+    const drawer = (id, title, hint, ...kids) => h('div', { class: 'panel' }, h('h3', null, title), ...kids);
     // sounds
     const pads = h('div', { class: 'pads' });
     const drawPads = () => pads.replaceChildren(...SLOTS.filter(s => !s.custom || AE.c(s.id).file).map(s => {
@@ -3735,8 +3786,8 @@ function Admin() {
     const duckBtn = h('button', { class: 'btn sm', onclick: () => AE.duck(!AE.ducked) });
     const updDuck = () => { duckBtn.textContent = AE.ducked ? 'Musique : basse (parole)' : 'Musique : normale'; duckBtn.className = 'btn sm ' + (AE.ducked ? 'blue' : ''); };
     AE.ls = AE.ls.filter(f => !f._duck); updDuck._duck = 1; AE.on(updDuck); updDuck();
-    const dSounds = drawer('sounds', 'Sons', 'jouer un son à la main, volume', pads,
-      h('div', { class: 'row', style: 'margin-top:10px' }, h('span', { class: 'pill' }, 'Volume', master), duckBtn, h('button', { class: 'btn sm', onclick: () => AE.test() }, 'Tester le son'), h('button', { class: 'btn sm', onclick: () => AE.stopMusic(1.2) }, 'Couper la musique (fondu)')));
+    const dSounds = h('div', null,
+      h('div', { class: 'row', style: 'margin-top:10px' }, h('span', { class: 'pill' }, 'Volume', master), duckBtn, h('button', { class: 'btn sm', onclick: () => AE.test() }, 'Tester le son'), h('button', { class: 'btn sm', onclick: () => AE.stopMusic(1.2) }, 'Couper la musique en cours')));
     // screen
     const sceneBtns = [['welcome', 'Accueil + QR'], ['intro', 'Intro animée'], ['title', 'Logo'], ['contestants', 'Candidats'], ['rules', 'Règles'], ['round', 'Manche'], ['vote', 'Vote'], ['results', 'Résultats'], ['box', 'Boîte'], ['reveal', 'Révélation'], ['call', 'Choix candidat'], ['scores', 'Scores'], ['stats', 'Stats public'], ['qr', 'QR plein écran'], ['winner', 'Gagnant'], ['end', 'Fin'], ['blank', 'Écran noir']]
       .map(([k, l]) => h('button', { class: 'btn sm', 'data-k': k, onclick: () => act(() => B.update({ scene: k })) }, l));
@@ -3758,8 +3809,8 @@ function Admin() {
       h('label', { class: 'f', style: 'margin-top:12px' }, 'Verdict', objIn), h('div', { class: 'g2', style: 'margin-top:8px' },
         h('button', { class: 'btn green', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play('truth'); } act(() => B.update(revealPatch('TRUTH', objIn.value.trim()))); } }, 'C’était VRAI'),
         h('button', { class: 'btn red', onclick: () => { if (cfg.autoSound !== false) { AE.stopMusic(0.3); AE.play('lie'); } act(() => B.update(revealPatch('LIE', objIn.value.trim()))); } }, 'C’était FAUX')));
-    const dSteps = drawer('steps', 'Toutes les étapes', steps.length + ' étapes · toucher pour sauter', list);
-    const drawers = h('div', { class: 'drawers' }, dSteps, dSounds, dScreen, dManual);
+    const dSteps = drawer('steps', 'Conducteur · ' + steps.length + ' étapes (toucher pour sauter)', '', list);
+    side.append(dSounds);
 
     const big = (cls, label, fn) => h('button', { class: 'btn ' + cls, style: 'min-height:60px;font-size:18px', onclick: fn }, label);
     const curKey = () => S ? (S.round || 0) + (S.extra.sudden ? ':sd' : '') : '';
@@ -3775,11 +3826,12 @@ function Admin() {
       nextInfo.textContent = nx ? 'Ensuite : ' + nx.title : 'Dernière étape.';
       nextB.disabled = !nx;
       stepBtns.forEach((b, i) => { b.classList.toggle('now', i === cur); b.classList.toggle('done', i < cur); });
-      const nowB = stepBtns[cur]; if (nowB && dSteps.open && list.isConnected) { const lr = list.getBoundingClientRect(), br = nowB.getBoundingClientRect(); if (br.top < lr.top || br.bottom > lr.bottom) list.scrollTop += br.top - lr.top - 60; }
+      const nowB = stepBtns[cur]; if (nowB && list.isConnected) { const lr = list.getBoundingClientRect(), br = nowB.getBoundingClientRect(); if (br.top < lr.top || br.bottom > lr.bottom) list.scrollTop += br.top - lr.top - 60; }
       if (S) {
         sceneBtns.forEach(b => b.classList.toggle('on', b.dataset.k === S.scene));
         scoreN.plato.textContent = S.scores.plato || 0; scoreN.einstein.textContent = S.scores.einstein || 0;
         closeB.disabled = !S.poll_open;
+        voteTgl.textContent = S.poll_open ? '■ Fermer le vote' : '▶ Ouvrir le vote'; voteTgl.className = 'btn ' + (S.poll_open ? 'red' : 'green');
         rxBtn.textContent = 'Réactions 👏 : ' + (S.extra.reactions ? 'ON' : 'OFF'); rxBtn.className = 'btn sm ' + (S.extra.reactions ? 'green' : '');
         deskTally(); deskTimer();
       }
@@ -3800,7 +3852,7 @@ function Admin() {
       deskTimer();
     };
     setTimeout(deskUpd, 0);
-    return h('div', { class: 'desk2' }, main, side, drawers);
+    return h('div', { class: 'desk3' }, h('div', { class: 'col' }, main, dSteps), h('div', { class: 'col' }, side), h('div', { class: 'col' }, dScreen, dManual));
   }
 
   // ---------- Sons tab ----------
@@ -3845,7 +3897,10 @@ function Admin() {
     return h('div', { class: 'panel' }, h('h3', null, 'Préparation des manches (secret — visible seulement en régie)'),
       h('div', { class: 'g2', style: 'max-width:520px;margin-bottom:12px' }, h('label', { class: 'f' }, 'Nombre de manches', total), h('label', { class: 'f' }, 'Durée du vote', vs)), box,
       h('p', { class: 'help' }, 'Ces réglages construisent le conducteur (onglet Régie) et sont enregistrés sur cet appareil. Le nom de l’objet s’affiche à l’écran au moment du verdict. « Décide sur scène » = comme dans la vraie émission, le candidat choisit en direct ; tu touches VRAI ou FAUX au verdict.'),
-      tieBox(), creditsBox());
+      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn sm', onclick: () => { if (!confirm('Remplacer les manches par le script de l’équipe (6 boîtes) ?')) return; cfg.rounds = clone(DEF_ROUNDS); cfg.total = 6; saveCfg(); content(); toast('Script chargé'); } }, 'Recharger le script de l’équipe (6 boîtes)')),
+      h('label', { class: 'row', style: 'font-weight:600;margin-top:14px' }, h('input', { type: 'checkbox', checked: !!cfg.suddenDeath, onchange: e => { cfg.suddenDeath = e.target.checked; saveCfg(); } }), 'Jouer une mort subite en cas d’égalité (le script finit sur 3–3, donc désactivé)'),
+      tieBox(), creditsBox(),
+      h('label', { class: 'f', style: 'margin-top:14px' }, 'Annonce de fin « la semaine prochaine » (vide = pas d’étape)', h('input', { type: 'text', value: cfg.teaser || '', onchange: e => { cfg.teaser = e.target.value.trim(); saveCfg(); } })));
     function tieBox() {
       const tb = cfg.tiebreak = cfg.tiebreak || { teller: 'plato', object: '', answer: 'LIVE', notes: '' };
       const upd = (k, v) => { tb[k] = v; saveCfg(); };
@@ -3925,6 +3980,7 @@ function CueSheet() {
 }
 
 // ---------- boot ----------
+['plato', 'einstein'].forEach(p => { const im = new Image(); im.onload = () => { ART[p] = PHOTO_SVG(p, im.src, P[p].glow); }; im.src = 'img/' + p + '.jpg'; });
 (async () => {
   if (VIEW === 'cuesheet') { CueSheet(); return; }
   try { await B.init(); } catch (e) { console.error(e); B.setConn(false); }
