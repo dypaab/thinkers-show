@@ -3522,7 +3522,7 @@ const AE = {
   dipBed() {
     if (!this.bedBus) return;
     const busy = Object.keys(this.src).some(k => k !== 'bed' && SLOT[k] && (SLOT[k].music || SLOT[k].dip || this.c(k).loop));
-    if (busy !== this._dip) { this._dip = busy; this.bedBus.gain.setTargetAtTime(busy ? 0.22 : 1, this.ctx.currentTime, 0.35); }
+    if (busy !== this._dip) { this._dip = busy; this.bedBus.gain.setTargetAtTime(busy ? 0.05 : 1, this.ctx.currentTime, 0.35); }
   },
   setBedAuto(v) { this.bedAuto = !!v; store.set('ts_bedauto', this.bedAuto); if (v) { this.bedStarted = true; if (this.ctx) this.play('bed'); } else this.stop('bed', 1); this.emit(); },
   setVol(id, v) { this.setCfg(id, { vol: v }); const p = this.src[id]; if (p) p.g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); },
