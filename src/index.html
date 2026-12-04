@@ -230,6 +230,14 @@ body[data-view=vote] #v-vote,body[data-view=screen] #v-screen,body[data-view=adm
 .desk3 .g3 .btn.sm{font-size:12px;padding:6px 4px}
 @media(max-width:1000px){.desk3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.desk3 .col:first-child{grid-column:1/-1}}
 @media(max-width:640px){.desk3{grid-template-columns:minmax(0,1fr)}}
+.pk-ov{position:fixed;inset:0;background:#000a;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}
+.pk{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:16px;width:min(720px,100%)}
+.pk h4{margin:16px 0 6px;color:var(--gold);font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+.pk-it{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;border:1px solid transparent}
+.pk-it:nth-child(odd){background:#ffffff08}.pk-it.cur{border-color:var(--gold)}
+.pk-it .nm{font-weight:700}.pk-it .src{font-size:12px;color:var(--dim)}
+.pk-it .pv{min-width:44px;min-height:40px}
+.pk-it .grow{flex:1;min-width:0}
 .panel{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:14px}
 .panel h3{margin:0 0 10px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 .cur{border-radius:14px;padding:14px;background:linear-gradient(135deg,#ffc53122,#ffffff05);border:1px solid var(--gold)}
