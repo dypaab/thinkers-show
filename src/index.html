@@ -16,7 +16,7 @@
    COLOUR and TYPE: indigo night, gold, Plato terracotta, Einstein electric blue; Anton + Outfit.
    LAYOUT: one view per device — phone ballot, projector stage, control desk. */
 :root{
-  --bg:#0d0a24;--bg2:#17123d;--bg3:#231b57;--line:#3a2f80;--ink:#f6f2ff;--dim:#a9a0d6;
+  --bg:#120a2e;--bg2:#1d1249;--bg3:#2b1b6b;--line:#4a33a8;--ink:#f6f2ff;--dim:#a9a0d6;
   --gold:#ffc531;--plato:#ff8a3d;--einstein:#39c6ff;--truth:#2fe089;--lie:#ff3d6a;--warn:#ffb020;
   --disp:'Anton',Impact,'Arial Narrow Bold',sans-serif;--text:'Outfit',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   color-scheme:dark;
@@ -37,7 +37,7 @@ body[data-view=vote] #v-vote,body[data-view=screen] #v-screen,body[data-view=adm
 .p-c{color:var(--plato)}.e-c{color:var(--einstein)}
 
 /* ================= PHONE (vote) ================= */
-#v-vote{min-height:100%;background:radial-gradient(120% 60% at 50% -10%,#3b2a9a 0%,transparent 60%),var(--bg);padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom))}
+#v-vote{min-height:100%;background:radial-gradient(120% 60% at 50% -10%,#5a2fc0 0%,transparent 60%),var(--bg);padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom))}
 .ph-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
 .ph-head .logo{font-size:26px}
 .ph-net{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:6px}
@@ -74,7 +74,7 @@ body[data-view=vote] #v-vote,body[data-view=screen] #v-screen,body[data-view=adm
 #v-screen{position:fixed;inset:0;overflow:hidden;background:var(--bg);cursor:default}
 #v-screen.nocursor{cursor:none}
 .stage{position:absolute;inset:0;display:flex;flex-direction:column;
-  background:radial-gradient(60% 80% at 15% -10%,#ff8a3d33,transparent 60%),radial-gradient(60% 80% at 85% -10%,#39c6ff33,transparent 60%),radial-gradient(80% 60% at 50% 110%,#5b3cff44,transparent 70%),var(--bg)}
+  background:radial-gradient(60% 80% at 15% -10%,#ff8a3d33,transparent 60%),radial-gradient(60% 80% at 85% -10%,#39c6ff33,transparent 60%),radial-gradient(80% 60% at 50% 110%,#7b3cff66,transparent 70%),radial-gradient(70% 60% at 50% 45%,#6a2bd922,transparent 70%),var(--bg)}
 .beams{position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:.55}
 .beams i{position:absolute;top:-20%;width:18vmin;height:140%;background:linear-gradient(180deg,#fff3,transparent 75%);filter:blur(10px);transform-origin:top center;animation:sweep 9s ease-in-out infinite}
 .beams i:nth-child(1){left:12%;animation-delay:-2s}.beams i:nth-child(2){left:48%;animation-duration:11s}.beams i:nth-child(3){left:80%;animation-delay:-5s}
@@ -131,6 +131,18 @@ body[data-view=vote] #v-vote,body[data-view=screen] #v-screen,body[data-view=adm
 .vtile{border-radius:3vmin;padding:4vmin 2vmin;text-align:center;font-family:var(--disp);font-size:9vmin;color:#0d0a24;text-transform:uppercase}
 .vtile.TRUTH{background:var(--truth)}.vtile.LIE{background:var(--lie);color:#fff}.vtile.o0{background:var(--plato)}.vtile.o2{background:var(--gold)}.vtile.o3{background:var(--einstein)}
 .ring{position:relative;width:34vmin;height:34vmin}
+.vote-scene.live{grid-template-columns:1fr 40vmin}
+.ring.live{width:40vmin;height:40vmin}
+.ring.live .num b{font-family:var(--disp);font-size:15vmin;line-height:.9}
+.ring.live .num .tm{font-family:var(--text);font-size:4vmin;font-weight:800;color:var(--gold);margin-top:1vmin}
+.lbars{display:grid;gap:2.4vmin;margin-top:4vmin}
+.lbar{position:relative;height:13vmin;border-radius:2.6vmin;background:#ffffff14;overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding:0 3.5vmin}
+.lbar i{position:absolute;left:0;top:0;bottom:0;border-radius:2.6vmin;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.lbar .lb,.lbar .rt{position:relative;font-family:var(--disp);font-size:7.5vmin;text-transform:uppercase;text-shadow:0 .3vmin 1vmin #0008}
+.lbar .rt{display:flex;align-items:baseline;gap:2vmin}.lbar .rt .n{font-family:var(--text);font-size:3vmin;font-weight:800;opacity:.85}
+.live-tag{margin-top:3vmin;display:inline-flex;align-items:center;gap:1.4vmin;font-weight:800;font-size:3.2vmin;letter-spacing:.04em;color:#fff;background:#ff3b5c;padding:1vmin 2.4vmin;border-radius:99px}
+.live-tag .dot{width:1.6vmin;height:1.6vmin;border-radius:50%;background:#fff;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.2}}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--disp);font-size:14vmin;line-height:1}
 .ring .num small{font-family:var(--text);font-size:3vmin;font-weight:800;color:var(--dim)}

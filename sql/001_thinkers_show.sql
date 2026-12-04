@@ -203,3 +203,12 @@ grant execute on function public.server_now(), public.cast_vote(uuid, uuid, text
   public.admin_check(text), public.admin_update(text, jsonb), public.admin_open_vote(text, text, jsonb, int),
   public.admin_close_vote(text), public.admin_tally(text), public.admin_show_results(text),
   public.admin_reset(text), public.admin_set_pin(text, text) to anon, authenticated;
+
+-- v1.8: live results during the vote (counts per option, public, read-only)
+create or replace function public.poll_live(p_poll uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('total', coalesce(sum(x.n), 0)::int,
+    'counts', coalesce(jsonb_object_agg(x.choice, x.n) filter (where x.choice is not null), '{}'::jsonb))
+  from (select v.choice, count(*)::int n from public.votes v where v.poll_id = p_poll group by v.choice) x;
+$$;
+grant execute on function public.poll_live(uuid) to anon, authenticated;

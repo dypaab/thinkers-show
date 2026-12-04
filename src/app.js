@@ -5,7 +5,7 @@
 'use strict';
 const CFG = { url: 'https://hfkumaijxicabmqyizzl.supabase.co', key: 'sb_publishable_g9G1_pJoRnRUerfBYI0Y3A_x_Jp6fA6' };
 const LOCAL = new URLSearchParams(location.search).has('local');
-const VERSION = '1.7';
+const VERSION = '1.8';
 const VIEW = ({ admin: 'admin', screen: 'screen', regie: 'admin', ecran: 'screen', conducteur: 'cuesheet', cuesheet: 'cuesheet' })[location.hash.replace('#', '')] || 'vote';
 document.body.dataset.view = VIEW;
 
@@ -60,6 +60,7 @@ const P = {
 };
 const other = p => p === 'plato' ? 'einstein' : 'plato';
 const optCls = (o, i) => (o === 'TRUTH' || o === 'LIE') ? o : 'o' + (i === 1 ? 2 : i);
+const optTxt = o => (o === 'TRUTH' ? '✓ ' : o === 'LIE' ? '✗ ' : '') + o; // shape + colour, readable for colour-blind viewers
 const optColor = (o, i) => o === 'TRUTH' ? 'var(--truth)' : o === 'LIE' ? 'var(--lie)' : ['var(--plato)', 'var(--gold)', 'var(--einstein)', '#b18cff'][i % 4];
 
 const PHOTO_SVG = (p, url, color) => `<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><clipPath id="ph-${p}"><circle cx="80" cy="80" r="74"/></clipPath></defs><circle cx="80" cy="80" r="77" fill="#111"/><image href="${url}" x="0" y="0" width="160" height="160" preserveAspectRatio="xMidYMid slice" clip-path="url(#ph-${p})"/><circle cx="80" cy="80" r="76" fill="none" stroke="${color}" stroke-width="5"/></svg>`;
@@ -114,6 +115,7 @@ class Supa extends Base {
   async adm(n, a = {}) { const r = await this.call(n, Object.assign({ p_pin: this.pin }, a)); if (r && r.id === 1) this.apply(r); return r; }
   castVote(poll, voter, choice) { return this.call('cast_vote', { p_poll: poll, p_voter: voter, p_choice: choice }); }
   voteCount(poll) { return this.call('vote_count', { p_poll: poll }); }
+  async pollLive(poll) { const r = await this.call('poll_live', { p_poll: poll }); return { total: r.total || 0, counts: r.counts || {} }; }
   check(pin) { return this.call('admin_check', { p_pin: pin }); }
   update(patch) { return this.adm('admin_update', { p_patch: patch }); }
   openVote(q, o, sec) { return this.adm('admin_open_vote', { p_question: q, p_options: o, p_seconds: sec || 0 }); }
@@ -149,6 +151,7 @@ class Local extends Base { // rehearsal mode: shared through localStorage + Broa
     const v = this.votes(); (v[poll] = v[poll] || {})[voter] = choice; store.set('ts_local_votes', v); return 'ok';
   }
   async voteCount(poll) { return this.tallyOf(poll).total; }
+  async pollLive(poll) { return this.tallyOf(poll); }
   async check(pin) { return !!pin; }
   async update(p) { p = Object.assign({}, p); delete p.poll_id; delete p.seq; delete p.id; return this.save(Object.assign(this.load(), p)); }
   async openVote(q, o, sec) {
@@ -205,7 +208,7 @@ function Phone() {
   } }, e)));
   function resultBars(s) {
     const c = (s.results && s.results.counts) || {}, tot = (s.results && s.results.total) || 0;
-    return h('div', { class: 'bars' }, s.poll_options.map((o, i) => { const n = c[o] || 0, pc = tot ? Math.round(100 * n / tot) : 0; return h('div', { class: 'bar' }, h('i', { style: `width:${pc}%;background:${optColor(o, i)}` }), h('span', null, o), h('span', null, pc + '%')); }));
+    return h('div', { class: 'bars' }, s.poll_options.map((o, i) => { const n = c[o] || 0, pc = tot ? Math.round(100 * n / tot) : 0; return h('div', { class: 'bar' }, h('i', { style: `width:${pc}%;background:${optColor(o, i)}` }), h('span', null, optTxt(o)), h('span', null, pc + '%')); }));
   }
   function mode(s) {
     if (!s) return 'loading';
@@ -236,7 +239,7 @@ function Phone() {
       card = h('div', { class: 'card' },
         h('p', { class: 'ph-title' }, s.poll_question || 'TRUTH or LIE?'),
         h('p', { class: 'ph-sub' }, mine ? 'You can change your vote until time is up.' : 'Tap your answer!'),
-        h('div', { class: 'ph-opts' }, s.poll_options.map((o, i) => h('button', { class: 'opt ' + optCls(o, i) + (mine === o ? ' sel' : mine ? ' dim' : ''), onclick: () => vote(o) }, o, mine === o ? h('span', { class: 'tick' }, '✓') : null))),
+        h('div', { class: 'ph-opts' }, s.poll_options.map((o, i) => h('button', { class: 'opt ' + optCls(o, i) + (mine === o ? ' sel' : mine ? ' dim' : ''), onclick: () => vote(o) }, optTxt(o), mine === o ? h('span', { class: 'tick' }, '✓') : null))),
         s.timer_end ? h('div', { class: 'tbar' }, refs.bar) : null,
         h('div', { class: 'ph-status' }, status || (s.timer_end ? refs.secs : '')));
     } else if (m === 'closed') {
@@ -246,7 +249,7 @@ function Phone() {
     } else if (m === 'verdict') {
       const mine = my[s.poll_id], ok = mine && mine === s.answer;
       card = h('div', { class: 'card', style: 'text-align:center' },
-        h('div', { class: 'verdict', style: 'color:' + (s.answer === 'TRUTH' ? 'var(--truth)' : 'var(--lie)') }, s.answer === 'TRUTH' ? 'Truth!' : s.answer === 'LIE' ? 'Lie!' : s.answer),
+        h('div', { class: 'verdict', style: 'color:' + (s.answer === 'TRUTH' ? 'var(--truth)' : 'var(--lie)') }, s.answer === 'TRUTH' ? '✓ Truth!' : s.answer === 'LIE' ? '✗ Lie!' : s.answer),
         s.object_name ? h('p', { class: 'ph-sub' }, 'It was: ', h('b', null, s.object_name)) : null,
         h('p', { class: 'ph-title', style: 'font-size:28px;margin-top:10px' }, mine ? (ok ? 'You got it right!' : 'You got fooled!') : 'You did not vote this time.'));
       if (mine) try { navigator.vibrate && navigator.vibrate(ok ? [40, 60, 40] : 200); } catch (e) { }
@@ -258,7 +261,7 @@ function Phone() {
     } else {
       card = h('div', { class: 'card', style: 'text-align:center' }, h('div', { class: 'wait-anim', html: ART.box }), h('p', { class: 'ph-title' }, "You're in!"), h('p', { class: 'ph-sub' }, 'Keep this page open. The next vote will appear here automatically.'));
     }
-    const showReacts = s && s.extra && s.extra.reactions && !['loading', 'voting'].includes(m);
+    const showReacts = s && s.extra && s.extra.reactions !== false && m !== 'loading';
     main.replaceChildren(card, scoreLine() || '', showReacts ? reactBar : '');
     tick();
   }
@@ -302,7 +305,7 @@ function Screen() {
   }
   const RX = ['👏', '😂', '😮', '🔥'];
   B.onReaction && B.onReaction(p => {
-    if (!S || !S.extra.reactions || !p || !RX.includes(p.e) || rxLayer.childElementCount > 40) return;
+    if (!S || S.extra.reactions === false || !p || !RX.includes(p.e) || rxLayer.childElementCount > 40) return;
     const el = h('span', { class: 'rx', style: `left:${4 + Math.random() * 88}%;animation-duration:${2.6 + Math.random() * 1.4}s` }, p.e);
     rxLayer.append(el); setTimeout(() => el.remove(), 4200);
   });
@@ -362,19 +365,23 @@ function Screen() {
         h('div', { class: 'boxart', html: ART.box }));
     },
     vote: s => {
-      refs.num = h('span', null, s.timer_end ? '' : '∞'); refs.cnt = h('small', null, '0 votes');
-      refs.arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      ['cx', 'cy'].forEach(a => refs.arc.setAttribute(a, '50')); refs.arc.setAttribute('r', '45'); refs.arc.setAttribute('fill', 'none'); refs.arc.setAttribute('stroke', 'var(--gold)'); refs.arc.setAttribute('stroke-width', '8'); refs.arc.setAttribute('stroke-linecap', 'round'); refs.arc.setAttribute('stroke-dasharray', '282.7');
-      const ring = h('div', { class: 'ring', html: '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="#ffffff22" stroke-width="8"/></svg>' });
-      ring.firstChild.append(refs.arc); ring.append(h('div', { class: 'num' }, refs.num, refs.cnt)); refs.ring = ring;
-      return h('div', { class: 'vote-scene' }, h('div', null, h('h2', null, s.poll_question || 'TRUTH or LIE?'),
-        h('div', { class: 'vtiles' }, s.poll_options.map((o, i) => h('div', { class: 'vtile ' + optCls(o, i) }, o))),
-        !s.poll_open && s.poll_id ? h('div', { class: 'closed-tag' }, 'Voting closed') : null), ring);
+      refs.num = h('span', { class: 'tm' }); refs.cnt = h('b', null, '0'); refs.live = {};
+      const C = 2 * Math.PI * 42;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 100 100');
+      const mk = (col, w) => { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); [['cx', 50], ['cy', 50], ['r', 42], ['fill', 'none'], ['stroke', col], ['stroke-width', w], ['stroke-dasharray', `0 ${C}`]].forEach(([k, v]) => c.setAttribute(k, v)); c.style.transition = 'stroke-dasharray .8s cubic-bezier(.2,.8,.2,1), stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)'; svg.append(c); return c; };
+      const base = mk('#ffffff1f', 12); base.setAttribute('stroke-dasharray', `${C} 0`); base.style.transition = 'none';
+      refs.seg = s.poll_options.map((o, i) => mk(optColor(o, i), 12));
+      refs.arc = null; refs.C = C;
+      const ring = h('div', { class: 'ring live' }); ring.append(svg, h('div', { class: 'num' }, refs.cnt, h('small', null, 'votes'), refs.num)); refs.ring = ring;
+      const rows = s.poll_options.map((o, i) => { const fill = h('i', { style: `width:0%;background:${optColor(o, i)}` }), pc = h('span', { class: 'pc' }, '0%'), n = h('span', { class: 'n' }, '0'); refs.live[o] = { fill, pc, n }; return h('div', { class: 'lbar' }, fill, h('span', { class: 'lb' }, optTxt(o)), h('span', { class: 'rt' }, pc, n)); });
+      return h('div', { class: 'vote-scene live' }, h('div', null, h('h2', null, s.poll_question || 'TRUTH or LIE?'),
+        h('div', { class: 'lbars' }, rows),
+        s.poll_open ? h('div', { class: 'live-tag' }, h('span', { class: 'dot' }), 'LIVE — vote now on your phone!') : (s.poll_id ? h('div', { class: 'closed-tag' }, 'Voting closed') : null)), ring);
     },
     results: s => {
       const c = (s.results && s.results.counts) || {}, tot = (s.results && s.results.total) || 0;
       let best = null, bn = -1, tie = false; s.poll_options.forEach(o => { const n = c[o] || 0; if (n > bn) { best = o; bn = n; tie = false; } else if (n === bn) tie = true; });
-      const bars = s.poll_options.map((o, i) => { const n = c[o] || 0, pc = tot ? Math.round(100 * n / tot) : 0; const fill = h('i', { style: `width:0%;background:${optColor(o, i)}` }); setTimeout(() => fill.style.width = pc + '%', 60); return h('div', { class: 'bar' }, fill, h('span', null, o), h('span', null, pc + '%  ·  ' + n)); });
+      const bars = s.poll_options.map((o, i) => { const n = c[o] || 0, pc = tot ? Math.round(100 * n / tot) : 0; const fill = h('i', { style: `width:0%;background:${optColor(o, i)}` }); setTimeout(() => fill.style.width = pc + '%', 60); return h('div', { class: 'bar' }, fill, h('span', null, optTxt(o)), h('span', null, pc + '%  ·  ' + n)); });
       return h('div', { class: 'res-scene' }, h('h2', null, 'The audience says…'), bars, h('div', { class: 'say' }, tot ? (tie ? `${tot} votes. The audience is divided!` : `${tot} votes. Majority: ${best}`) : 'No votes this time.'));
     },
     box: s => h('div', { class: 'round-scene' }, h('div', null, h('div', { class: 'rn' }, h('small', null, 'Moment of truth'), "What's in the box?")), h('div', { class: 'boxart shake', html: ART.box })),
@@ -383,7 +390,7 @@ function Screen() {
       const c = (s.results && s.results.counts) || {}, tot = hi ? hi.total : ((s.results && s.results.total) || 0), right = hi ? hi.right : (c[s.answer] || 0);
       const col = s.answer === 'TRUTH' ? 'var(--truth)' : s.answer === 'LIE' ? 'var(--lie)' : 'var(--gold)';
       const pc = tot ? Math.round(100 * right / tot) : 0;
-      return h('div', { class: 'reveal-scene' }, h('div', { class: 'ans', style: 'color:' + col }, s.answer === 'TRUTH' ? 'Truth!' : s.answer === 'LIE' ? 'Lie!' : (s.answer || '?')),
+      return h('div', { class: 'reveal-scene' }, h('div', { class: 'ans', style: 'color:' + col }, s.answer === 'TRUTH' ? '✓ Truth!' : s.answer === 'LIE' ? '✗ Lie!' : (s.answer || '?')),
         s.object_name ? h('div', { class: 'obj' }, 'It was: ', h('span', null, s.object_name)) : null,
         hi && hi.winner ? h('div', { class: 'pts', style: 'color:' + P[hi.winner].glow }, hi.winner === hi.guesser ? `${P[hi.guesser].name} guessed right! +1` : `${P[hi.winner].name} fooled ${P[other(hi.winner)].name}! +1`) : null,
         tot ? h('div', { class: 'aud-row' }, donut(pc), h('div', { class: 'aud-txt' }, h('b', null, right + ' / ' + tot), h('span', null, tot === 1 ? 'voter got it right' : 'voters got it right'))) : null);
@@ -447,28 +454,35 @@ function Screen() {
     lastScene = sc; tick(); pollCount();
   }
   function tick() {
-    if (!S || !refs.arc) return;
-    if (!S.timer_end) { refs.arc.setAttribute('stroke-dashoffset', '0'); return; }
-    const rem = Math.max(0, Date.parse(S.timer_end) - B.now()), tot = (S.timer_seconds || 20) * 1000;
-    refs.arc.setAttribute('stroke-dashoffset', String(282.7 * (1 - rem / tot)));
-    refs.arc.setAttribute('stroke', rem < 5000 ? 'var(--lie)' : 'var(--gold)');
+    if (!S || !refs.num) return;
+    if (!S.timer_end) { refs.num.textContent = ''; return; }
+    const rem = Math.max(0, Date.parse(S.timer_end) - B.now());
     if (refs.ring) refs.ring.classList.toggle('hurry', S.poll_open && rem > 0 && rem < 5000);
-    refs.num.textContent = Math.ceil(rem / 1000);
+    refs.num.textContent = S.poll_open ? Math.ceil(rem / 1000) + ' s' : '';
   }
   let counting = false;
   async function pollCount() {
     if (counting || !S || !refs.cnt || !S.poll_id) return; counting = true;
-    try { const n = await B.voteCount(S.poll_id); if (refs.cnt) refs.cnt.textContent = n + (n === 1 ? ' vote' : ' votes'); } catch (e) { }
-    counting = false;
+    try {
+      const t = await B.pollLive(S.poll_id); if (!refs.cnt) return;
+      refs.cnt.textContent = t.total;
+      let acc = 0;
+      S.poll_options.forEach((o, i) => {
+        const n = t.counts[o] || 0, f = t.total ? n / t.total : 0, pc = Math.round(100 * f), r = refs.live && refs.live[o];
+        if (r) { r.fill.style.width = pc + '%'; r.pc.textContent = pc + '%'; r.n.textContent = n + (n === 1 ? ' vote' : ' votes'); }
+        const seg = refs.seg && refs.seg[i]; if (seg) { const len = refs.C * f, gap = f > 0 && f < 1 ? 1.2 : 0; seg.setAttribute('stroke-dasharray', `${Math.max(0, len - gap)} ${refs.C}`); seg.setAttribute('stroke-dashoffset', String(-refs.C * acc)); }
+        acc += f;
+      });
+    } catch (e) { } finally { counting = false; }
   }
-  setInterval(tick, 200); setInterval(pollCount, 1500);
+  setInterval(tick, 200); setInterval(pollCount, 1000);
   B.onState(render);
 }
 
 // ================= SOUND ENGINE (control desk) =================
 const SLOTS = [
   { id: 'intro', name: "Générique d'ouverture", music: 1, loop: 1 }, { id: 'bed', name: 'Musique calme (fond)', music: 1, loop: 1, vol: 0.35 },
-  { id: 'plato', name: 'Entrée de Platon', music: 1, loop: 1 }, { id: 'einstein', name: "Entrée d'Einstein", music: 1, loop: 1 },
+  { id: 'plato', name: 'Entrée de Platon', music: 1 }, { id: 'einstein', name: "Entrée d'Einstein", music: 1 },
   { id: 'round', name: 'Début de manche', music: 1, loop: 1 }, { id: 'suspense', name: 'Suspense (vote)', music: 1, loop: 1, vol: 0.6 },
   { id: 'timeup', name: 'Fin du temps', vol: 0.7 }, { id: 'tick', name: 'Tic-tac (5 dernières s)', vol: 0.8 }, { id: 'whoosh', name: 'Transition' },
   { id: 'drumroll', name: 'Roulement de tambour', music: 1, loop: 1 }, { id: 'chest', name: 'Ouverture du coffre', dip: 1 }, { id: 'truth', name: 'Vérité ! (ding)' }, { id: 'lie', name: 'Mensonge ! (trombone)' },
@@ -484,6 +498,7 @@ const LIB = [
   ...SLOTS.filter(x => !x.custom).map(x => ({ key: 'dsp:' + x.id, name: x.name, by: 'créé pour le show', src: 'Son créé', type: x.name }))
 ];
 const LIBK = Object.fromEntries(LIB.map(x => [x.key, x]));
+const DEF_PICK = { ooh: 'dsp:ooh' }; // crowd sounds: the show's own versions sound more natural here
 const SILENT_WAV = (() => { const n = 800, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
   w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
   let s = ''; b.forEach(x => s += String.fromCharCode(x)); return 'data:audio/wav;base64,' + btoa(s); })();
@@ -495,7 +510,7 @@ const IDB = {
 const AE = {
   ctx: null, master: null, bufs: {}, src: {}, ls: [], cfg: store.get('ts_sound_cfg', {}), loading: true,
   on(f) { this.ls.push(f); }, emit() { this.ls.forEach(f => { try { f(); } catch (e) { console.error(e); } }); },
-  c(id) { if (!this._mig) { this._mig = 1; if (!store.get('ts_snd_v14', 0)) { for (const k of Object.keys(this.cfg)) delete this.cfg[k].loop; store.set('ts_snd_v14', 1); this.save(); } }
+  c(id) { if (!this._mig) { this._mig = 1; if (!store.get('ts_snd_v14', 0)) { for (const k of Object.keys(this.cfg)) delete this.cfg[k].loop; store.set('ts_snd_v14', 1); this.save(); } } if (!store.get('ts_snd_v18', 0)) { ['plato', 'einstein'].forEach(k => { if (this.cfg[k]) delete this.cfg[k].loop; }); store.set('ts_snd_v18', 1); this.save(); }
     return this._c(id); },
   _c(id) { const s = SLOT[id] || {}; return Object.assign({ vol: s.vol != null ? s.vol : 0.9, loop: !!s.loop, name: s.name }, this.cfg[id] || {}); },
   save() { store.set('ts_sound_cfg', this.cfg); },
@@ -531,7 +546,7 @@ const AE = {
     this.bufs[id] = b; this.emit();
   },
   playing(id) { return !!this.src[id]; },
-  pick(id) { const c = this.cfg[id] || {}; if (c.pick && LIBK[c.pick]) return c.pick; return SLOT[id] && !SLOT[id].custom ? 'px:' + id : null; },
+  pick(id) { const c = this.cfg[id] || {}; if (c.pick && LIBK[c.pick]) return c.pick; return SLOT[id] && !SLOT[id].custom ? (DEF_PICK[id] || 'px:' + id) : null; },
   label(id) { const c = this.c(id); if (c.file) return { name: c.file, src: 'Ton fichier' }; const k = this.pick(id); return k ? LIBK[k] : { name: 'Vide', src: '' }; },
   async libBuf(k) {
     this.lib = this.lib || {}; if (this.lib[k]) return this.lib[k];
@@ -832,8 +847,9 @@ function Admin() {
       const on = AE.playing(id); return h('button', { class: 'pad' + (on ? ' play' : '') + (SLOT[id].custom ? ' mine' : ''), onclick: () => AE.toggle(id) }, on ? h('span', { class: 'lvl' }) : null, AE.c(id).name, h('small', null, SLOT[id].custom ? 'mon son' : on ? 'stop' : (SLOT[id].music ? 'musique' : '')));
     }), h('button', { class: 'pad add', onclick: () => addFile.click() }, '+ Ajouter mon son', h('small', null, 'MP3 / M4A')), addFile);
     AE.ls = AE.ls.filter(f => !f._quick); const qf = () => drawQuick(); qf._quick = 1; AE.on(qf); drawQuick();
+    const rxBtn = h('button', { class: 'btn sm', style: 'width:100%', onclick: () => act(() => B.update(withExtra({ extra: { reactions: !(S && S.extra.reactions !== false) } }))) });
     const side = h('div', { class: 'panel d-side' }, h('h3', null, 'Scores'), h('div', { class: 'scorebox' }, sb('plato'), sb('einstein')),
-      h('h3', { style: 'margin-top:14px' }, 'Panneaux + son pour le public'), h('div', { class: 'g2' }, signBtns),
+      h('h3', { style: 'margin-top:14px' }, 'Panneaux + son pour le public'), h('div', { class: 'g2' }, signBtns), h('div', { class: 'row', style: 'margin-top:6px;gap:6px;flex-wrap:wrap' }, h('small', { class: 'help', style: 'margin:0' }, 'Changer le son :'), SIGNS.map(([t, snd, ic]) => h('button', { class: 'btn sm ghost', onclick: () => openPicker(snd, () => AE.emit()), 'aria-label': 'Changer le son de ' + t }, ic + ' ✎'))), h('div', { style: 'margin-top:8px' }, rxBtn),
       h('h3', { style: 'margin-top:14px' }, 'Sons (toucher = jouer / arrêter)'), quick);
 
     // ---- 3. drawers: everything else, closed by default ----
@@ -855,11 +871,10 @@ function Admin() {
     const sceneBtns = [['welcome', 'Accueil + QR'], ['intro', 'Intro animée'], ['title', 'Logo'], ['contestants', 'Candidats'], ['rules', 'Règles'], ['round', 'Manche'], ['vote', 'Vote'], ['results', 'Résultats'], ['box', 'Boîte'], ['reveal', 'Révélation'], ['call', 'Choix candidat'], ['scores', 'Scores'], ['stats', 'Stats public'], ['qr', 'QR plein écran'], ['winner', 'Gagnant'], ['end', 'Fin'], ['blank', 'Écran noir']]
       .map(([k, l]) => h('button', { class: 'btn sm', 'data-k': k, onclick: () => act(() => B.update({ scene: k })) }, l));
     const hlBtns = [['plato', 'Focus Platon', 'orange'], ['einstein', 'Focus Einstein', 'blue'], [null, 'Les deux', '']].map(([k, l, c]) => h('button', { class: 'btn sm ' + c, onclick: () => act(() => B.update(withExtra({ scene: 'contestants', extra: { highlight: k } }))) }, l));
-    const rxBtn = h('button', { class: 'btn sm', onclick: () => act(() => B.update(withExtra({ extra: { reactions: !(S && S.extra.reactions) } }))) });
     const cap = h('input', { type: 'text', placeholder: 'Texte du bandeau (ex. : Next round after the break!)', 'aria-label': 'Bandeau' });
     const dScreen = drawer('screen', 'Écran projeté', 'changer l’écran, bandeau, réactions',
       h('div', { class: 'g3' }, sceneBtns), h('div', { class: 'g3', style: 'margin-top:8px' }, hlBtns),
-      h('div', { class: 'g3', style: 'margin-top:8px' }, ['CHEER!', 'SILENCE...'].map(mkCue), rxBtn),
+      h('div', { class: 'g3', style: 'margin-top:8px' }, ['CHEER!', 'SILENCE...'].map(mkCue)),
       h('div', { class: 'row', style: 'margin-top:10px' }, h('div', { class: 'grow' }, cap), h('button', { class: 'btn sm gold', onclick: () => act(() => B.update({ caption: cap.value.trim() || null })) }, 'Afficher'), h('button', { class: 'btn sm', onclick: () => { cap.value = ''; act(() => B.update({ caption: null })); } }, 'Effacer')));
     // manual vote + verdict
     const q = h('input', { type: 'text', value: 'TRUTH or LIE?', 'aria-label': 'Question du vote' });
@@ -895,7 +910,7 @@ function Admin() {
         scoreN.plato.textContent = S.scores.plato || 0; scoreN.einstein.textContent = S.scores.einstein || 0;
         closeB.disabled = !S.poll_open;
         voteTgl.textContent = S.poll_open ? '■ Fermer le vote' : '▶ Ouvrir le vote'; voteTgl.className = 'btn ' + (S.poll_open ? 'red' : 'green');
-        rxBtn.textContent = 'Réactions 👏 : ' + (S.extra.reactions ? 'ON' : 'OFF'); rxBtn.className = 'btn sm ' + (S.extra.reactions ? 'green' : '');
+        const rxOn = S.extra.reactions !== false; rxBtn.textContent = 'Réactions du public 😂👏 : ' + (rxOn ? 'ON' : 'OFF'); rxBtn.className = 'btn sm ' + (rxOn ? 'green' : '');
         deskTally(); deskTimer();
       }
     };
@@ -911,7 +926,7 @@ function Admin() {
       if (!showVote()) { voteBox.replaceChildren(); return; }
       const t = tallyData && tallyData.poll === S.poll_id ? tallyData : { counts: {}, total: 0 };
       voteBox.replaceChildren(h('div', { class: 'row' }, h('span', { class: 'big-n' }, t.total), h('span', { class: 'help', style: 'margin:0' }, t.total > 1 ? 'votes' : 'vote'), h('div', { class: 'vstat row', style: 'margin-left:auto' })),
-        ...S.poll_options.map((o, i) => { const n = t.counts[o] || 0, pc = t.total ? Math.round(100 * n / t.total) : 0; return h('div', { class: 'bar' }, h('i', { style: `width:${pc}%;background:${optColor(o, i)}` }), h('span', null, o), h('span', null, n + ' · ' + pc + '%')); }));
+        ...S.poll_options.map((o, i) => { const n = t.counts[o] || 0, pc = t.total ? Math.round(100 * n / t.total) : 0; return h('div', { class: 'bar' }, h('i', { style: `width:${pc}%;background:${optColor(o, i)}` }), h('span', null, optTxt(o)), h('span', null, n + ' · ' + pc + '%')); }));
       deskTimer();
     };
     setTimeout(deskUpd, 0);
@@ -919,26 +934,29 @@ function Admin() {
   }
 
   // ---------- Sons tab ----------
+  let picker = null, pickerDone = null;
+  function openPicker(id, done) {
+    pickerDone = done;
+    const fileIn = h('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.wav,.aac,.ogg', class: 'hidden', onchange: async e => { const f = e.target.files[0]; if (!f) return; if (!AE.ctx) await AE.unlock(); await AE.importFile(id, f); if (SLOT[id].custom && AE.c(id).file) AE.setCfg(id, { name: f.name.replace(/\.[^.]+$/, '').slice(0, 28) }); close(); } });
+    const close = () => { AE.stopPreview(); if (picker) picker.remove(); picker = null; if (pickerDone) pickerDone(); };
+    const cur = AE.c(id).file ? null : AE.pick(id);
+    const item = x => h('div', { class: 'pk-it' + (x.key === cur ? ' cur' : '') },
+      h('button', { class: 'btn sm pv', 'data-k': x.key, onclick: () => (AE.pv && AE.pv.k === x.key) ? AE.stopPreview() : AE.preview(x.key), 'aria-label': 'Écouter ' + x.name }, '▶'),
+      h('div', { class: 'grow' }, h('div', { class: 'nm' }, x.name), h('div', { class: 'src' }, x.src + ' · ' + x.by + (x.src === 'Pixabay' ? ' · prévu pour : ' + x.type : ''))),
+      x.key === cur ? h('span', { class: 'tag' }, 'actuel') : h('button', { class: 'btn sm gold', onclick: async () => { AE.stopPreview(); if (!AE.ctx) await AE.unlock(); await AE.choose(id, x.key); close(); } }, 'Choisir'));
+    const mine = LIB.filter(x => x.key === 'px:' + id || x.key === 'dsp:' + id);
+    picker = h('div', { class: 'pk-ov', onclick: e => { if (e.target === picker) close(); } }, h('div', { class: 'pk' },
+      h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, 'Remplacer : ' + AE.c(id).name), h('button', { class: 'btn sm', style: 'margin-left:auto', onclick: close }, 'Fermer')),
+      h('button', { class: 'btn blue', style: 'width:100%;margin:10px 0', onclick: () => fileIn.click() }, '📁 Importer un fichier depuis l’appareil (MP3, M4A…)'), fileIn,
+      mine.length ? h('h4', null, 'Sons prévus pour cet emplacement') : null, ...mine.map(item),
+      h('h4', null, 'Sons Pixabay du site (' + LIB.filter(x => x.src === 'Pixabay').length + ')'), ...LIB.filter(x => x.src === 'Pixabay').map(item),
+      h('h4', null, 'Sons créés pour le show (' + LIB.filter(x => x.src === 'Son créé').length + ')'), ...LIB.filter(x => x.src === 'Son créé').map(item)));
+    document.body.append(picker); AE.emit();
+  }
+
+  AE.on(() => { if (picker) picker.querySelectorAll('.pv').forEach(b => { const p = AE.pv && AE.pv.k === b.dataset.k; b.textContent = p ? '■' : '▶'; b.classList.toggle('gold', p); }); });
   function Sounds() {
     const wrap = h('div', { class: 'lib' });
-    let picker = null;
-    const openPicker = (id) => {
-      const fileIn = h('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.wav,.aac,.ogg', class: 'hidden', onchange: async e => { const f = e.target.files[0]; if (!f) return; if (!AE.ctx) await AE.unlock(); await AE.importFile(id, f); if (SLOT[id].custom && AE.c(id).file) AE.setCfg(id, { name: f.name.replace(/\.[^.]+$/, '').slice(0, 28) }); close(); } });
-      const close = () => { AE.stopPreview(); if (picker) picker.remove(); picker = null; draw(); };
-      const cur = AE.c(id).file ? null : AE.pick(id);
-      const item = x => h('div', { class: 'pk-it' + (x.key === cur ? ' cur' : '') },
-        h('button', { class: 'btn sm pv', 'data-k': x.key, onclick: () => (AE.pv && AE.pv.k === x.key) ? AE.stopPreview() : AE.preview(x.key), 'aria-label': 'Écouter ' + x.name }, '▶'),
-        h('div', { class: 'grow' }, h('div', { class: 'nm' }, x.name), h('div', { class: 'src' }, x.src + ' · ' + x.by + (x.src === 'Pixabay' ? ' · prévu pour : ' + x.type : ''))),
-        x.key === cur ? h('span', { class: 'tag' }, 'actuel') : h('button', { class: 'btn sm gold', onclick: async () => { AE.stopPreview(); if (!AE.ctx) await AE.unlock(); await AE.choose(id, x.key); close(); } }, 'Choisir'));
-      const mine = LIB.filter(x => x.key === 'px:' + id || x.key === 'dsp:' + id);
-      picker = h('div', { class: 'pk-ov', onclick: e => { if (e.target === picker) close(); } }, h('div', { class: 'pk' },
-        h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, 'Remplacer : ' + AE.c(id).name), h('button', { class: 'btn sm', style: 'margin-left:auto', onclick: close }, 'Fermer')),
-        h('button', { class: 'btn blue', style: 'width:100%;margin:10px 0', onclick: () => fileIn.click() }, '📁 Importer un fichier depuis l’appareil (MP3, M4A…)'), fileIn,
-        mine.length ? h('h4', null, 'Sons prévus pour cet emplacement') : null, ...mine.map(item),
-        h('h4', null, 'Sons Pixabay du site (' + LIB.filter(x => x.src === 'Pixabay').length + ')'), ...LIB.filter(x => x.src === 'Pixabay').map(item),
-        h('h4', null, 'Sons créés pour le show (' + LIB.filter(x => x.src === 'Son créé').length + ')'), ...LIB.filter(x => x.src === 'Son créé').map(item)));
-      document.body.append(picker); AE.emit();
-    };
     const draw = () => wrap.replaceChildren(
       h('div', { class: 'warnbox' }, 'Chaque emplacement joue le son indiqué en dessous. « Changer » ouvre tous les sons du site (Pixabay et sons créés) : écoute avec ▶, puis « Choisir ». Tu peux aussi importer ton propre fichier. Les choix restent enregistrés sur CET appareil.'),
       ...SLOTS.filter(x => !x.custom || AE.c(x.id).file || (AE.cfg[x.id] || {}).pick).concat(SLOTS.filter(x => x.custom && !AE.c(x.id).file && !(AE.cfg[x.id] || {}).pick).slice(0, 1)).map(sl => {
@@ -949,7 +967,7 @@ function Admin() {
           h('div', { class: 'row' }, h('button', { class: 'btn sm ' + (on ? 'gold' : ''), onclick: () => { AE.toggle(sl.id); } }, on ? 'Stop' : 'Écouter'),
             h('label', { class: 'row', style: 'font-size:13px;gap:4px' }, h('input', { type: 'checkbox', checked: c.loop, onchange: e => AE.setCfg(sl.id, { loop: e.target.checked }) }), 'boucle')),
           h('div', { class: 'vol' }, h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: c.vol, oninput: e => AE.setVol(sl.id, +e.target.value), 'aria-label': 'Volume ' + c.name })),
-          h('div', { class: 'row' }, h('button', { class: 'btn sm gold', onclick: () => openPicker(sl.id) }, sl.custom && !c.file && !(AE.cfg[sl.id] || {}).pick ? '+ Ajouter un son' : 'Changer'),
+          h('div', { class: 'row' }, h('button', { class: 'btn sm gold', onclick: () => openPicker(sl.id, draw) }, sl.custom && !c.file && !(AE.cfg[sl.id] || {}).pick ? '+ Ajouter un son' : 'Changer'),
             c.file || (AE.cfg[sl.id] || {}).pick ? h('button', { class: 'btn sm ghost', onclick: () => AE.resetSlot(sl.id).then(draw) }, sl.custom ? 'Retirer' : 'Son d’origine') : null));
       }));
     draw();
